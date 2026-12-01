@@ -2153,6 +2153,8 @@
     /* 2026-11-27 連絡帳の季節のひとこと: いちばん下の行の左(施設名は右のまま) */
     .nb-card footer { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 2px 16px; }
     .nb-card footer .nb-greeting { margin-right: auto; text-align: left; }
+    /* 2026-12-01 入浴の予定がない日の「入浴しなかった」は「入浴なし」(灰色、入浴拒否の橙と分ける) */
+    .status-chip.bath-none { background: #f2f4f7; color: #475467; }
     /* @@DS_EXTRA_CSS END@@ */
 
     .hidden { display: none !important; }
@@ -4897,7 +4899,8 @@
             return `<span class="flag ${on ? 'on' : ''}" data-service="${key}" style="--c:${meta.color}" aria-label="${meta.label}${on ? (key === 'vital' ? '測定済み' : '記録済み') : (key === 'vital' ? '未測定' : '未記録')}">${meta.label}</span>`;
           }).join('')}</span>`;
         const marks = [planBadgeHtml(plan, Boolean(flags.arrival))];
-        if (!cancelled && record && record.bathStatus === 'refused') marks.push('<span class="status-chip refused">入浴拒否</span>');
+        // 入浴の予定がない日の「入浴しなかった」は「入浴なし」(2026-12-01)
+        if (!cancelled && record) marks.push(dsBathChipHtml(record, plan));
         if (!cancelled && record && record.usageActual === 'half_am') marks.push('<span class="status-chip half">午前のみ</span>');
         marks.push(feeBadgeHtml(dayHost, user.userId));
         marks.push(dsNotedTagHtml(dayHost, user.userId));
@@ -5174,7 +5177,7 @@
       } else {
         buttons.push({ label: '当日キャンセルにする', action: 'cancel' });
         buttons.push(refused
-          ? { label: '入浴拒否を取り消す', patch: { bathStatus: '' } }
+          ? { label: `${dsBathNoteText(record, planFor(app.plans, userId))}を取り消す`, patch: { bathStatus: '' } }
           : { label: '入浴拒否を記録する', patch: { bathStatus: 'refused' } });
         buttons.push(halfDay
           ? { label: '午前で終了を取り消す(1日利用に戻す)', patch: { usageActual: 'full' } }
@@ -5196,7 +5199,7 @@
       }
       const parts = [];
       if (record.usageActual === 'half_am') parts.push('午前のみ');
-      if (record.bathStatus === 'refused') parts.push('入浴拒否');
+      if (record.bathStatus === 'refused') parts.push(dsBathNoteText(record, planFor(app.plans, record.userId)));
       return '今日の記録: ' + (parts.length ? parts.join(' / ') : '通常');
     }
 
@@ -5883,6 +5886,7 @@
               ${careTimeField('bathTime', '入浴時刻', v.bathTime, careServiceRecorded(host, user.userId, 'bathTime'))}
             </div>
             ${careChoice('bathStatus', '入ったかどうか', [['done', '入浴した'], ['refused', '入浴しなかった']], v.bathStatus)}
+            ${dsBathPlanned(host, user.userId) === false ? '<p class="care-hint">今日は入浴の予定がない日です。入浴しなかったときは、何も押さなくて結構です。</p>' : ''}
             ${careChoice('bathType', '入浴方法', [['general', '一般浴'], ['special', '特浴']], v.bathType)}
           </fieldset>
           <fieldset class="care-group care-med"><legend>服薬</legend>
@@ -6888,6 +6892,47 @@
     // 今日の画面の「来所 ○名」などを押すと、その記録の一覧が開く。名前を押すとケア記録を見る・直す。
     // 昼食・おやつの量と、来所・送りの送迎は、一覧のままでまとめて直して保存できる。
 
+    // ---- 入浴の予定がない日(2026-12-01 原山さんのメモ「入浴なし(入浴拒否ではなく予定された入浴なし)の方が『入浴拒否』と表示される」) ----
+    // その日に入浴の予定があるか。true / false、分からないときは null。
+    // 予定(plans の bath)を先に見て、なければ日次実績の予定フラグ(plannedFlags)を見る。
+    function dsBathPlannedFromRecord(record) {
+      if (!record || !record.plannedFlags) return null;
+      let flags = record.plannedFlags;
+      if (typeof flags === 'string') {
+        try { flags = JSON.parse(flags); } catch (error) { return null; }
+      }
+      return flags && typeof flags.bath === 'boolean' ? flags.bath : null;
+    }
+
+    function dsBathPlannedOf(plan, record) {
+      if (plan && typeof plan.bath === 'boolean') return plan.bath;
+      return dsBathPlannedFromRecord(record);
+    }
+
+    function dsBathPlanned(host, userId) {
+      return dsBathPlannedOf(host.plan ? host.plan(userId) : null, host.record ? host.record(userId) : null);
+    }
+
+    // 「入浴しなかった」の記録の呼び方。入浴の予定がない日は「入浴なし」、予定がある(分からない)日は今までどおり「入浴拒否」
+    function dsBathNoteText(record, plan) {
+      if (!record || record.bathStatus !== 'refused') return '';
+      return dsBathPlannedOf(plan, record) === false ? '入浴なし' : '入浴拒否';
+    }
+
+    // 今日の一覧の小さな札(入浴拒否 / 入浴なし)
+    function dsBathChipHtml(record, plan) {
+      const text = dsBathNoteText(record, plan);
+      if (!text) return '';
+      return `<span class="status-chip ${text === '入浴拒否' ? 'refused' : 'bath-none'}">${text}</span>`;
+    }
+
+    // 連絡帳に渡す入浴の状態。入浴の予定がなく入浴もしていない日は 'unplanned'(「本日は入浴の予定はありません」・未記録に数えない)
+    function dsNotebookBathState(host, userId) {
+      const state = host.bathState(userId);
+      if (state !== 'done' && dsBathPlanned(host, userId) === false) return 'unplanned';
+      return state;
+    }
+
     // 1人分の「何を・何時に・どうやって・誰が」。時刻はケア記録(手で直した時刻)を優先する。
     function dsEntryFor(host, user, events) {
       const userId = normalizeClientUserId(user.userId);
@@ -6907,7 +6952,10 @@
           actor: done && latest ? latest.actor : ''
         };
       });
-      services.bath.refused = record.bathStatus === 'refused';
+      // 入浴の予定がない日の「入浴しなかった」は入浴拒否にしない(2026-12-01)
+      const bathPlanned = dsBathPlanned(host, userId);
+      services.bath.refused = record.bathStatus === 'refused' && bathPlanned !== false;
+      services.bath.notPlanned = bathPlanned === false;
       services.bath.detail = care.bathType === 'special' ? '特浴' : (care.bathType === 'general' ? '一般浴' : '');
       services.lunch.detail = careMealTexts(care, true).join(' ');
       services.snack.detail = careHas(care.snackAmount) ? careAmountText(care.snackAmount) : '';
@@ -7418,6 +7466,8 @@
       const service = entry.services[key];
       if (entry.cancelled) return '';
       if (key === 'bath' && service.refused) return '<td class="ds-cell refused">入浴拒否</td>';
+      // 入浴の予定がない日は「未」にしない(「入浴しなかった」を押さなくてよいように)
+      if (key === 'bath' && !service.done && service.notPlanned) return `<td class="ds-cell empty">${entry.planned || entry.arrived ? 'なし' : '—'}</td>`;
       if (!service.done) return `<td class="ds-cell ${entry.planned ? 'missing' : 'empty'}">${entry.planned && key !== 'snack' ? '未' : '—'}</td>`;
       const detail = service.detail ? `<small>${escapeHtml(service.detail)}</small>` : '';
       const how = dsHowText(service) ? `<small class="ds-how">${escapeHtml(dsHowText(service))}</small>` : '';
@@ -7497,7 +7547,9 @@
         .sort((a, b) => (a.services[key].time || '99:99').localeCompare(b.services[key].time || '99:99'));
       const refused = key === 'bath' ? active.filter((entry) => entry.services.bath.refused) : [];
       // まだの方: 予定がある方、または来所した方(おやつ・昼食は予定がなくても食べることがある)
-      const waiting = active.filter((entry) => (entry.planned || entry.arrived) && !entry.services[key].done && !(key === 'bath' && entry.services.bath.refused));
+      // 入浴の予定がない方は「まだ」に入れず、別の見出しに出す(2026-12-01)
+      const bathNone = key === 'bath' ? active.filter((entry) => (entry.planned || entry.arrived) && !entry.services.bath.done && !entry.services.bath.refused && entry.services.bath.notPlanned) : [];
+      const waiting = active.filter((entry) => (entry.planned || entry.arrived) && !entry.services[key].done && !(key === 'bath' && (entry.services.bath.refused || entry.services.bath.notPlanned)));
       const open = (entry, inner) => canOpen
         ? `<button type="button" class="ds-row-open" data-ds-open="${escapeHtml(entry.userId)}" aria-label="${escapeHtml(entry.user.displayName)}様のケア記録を開く">${inner}<span class="ds-chevron" aria-hidden="true">›</span></button>`
         : `<div class="ds-row-open">${inner}</div>`;
@@ -7534,6 +7586,7 @@
         <h2 class="ds-heading">${DS_SERVICE_LABELS[key]}を記録した方（時刻の早い順）</h2>
         <div class="list ds-rows">${done.map(row).join('') || '<p class="ds-empty">まだ記録はありません。</p>'}</div>
         ${refused.length ? `<h2 class="ds-heading">入浴しなかった方</h2><div class="list ds-rows">${refused.map((entry) => mutedRow(entry, '入浴拒否')).join('')}</div>` : ''}
+        ${bathNone.length ? `<h2 class="ds-heading">今日は入浴の予定がない方</h2><div class="list ds-rows">${bathNone.map((entry) => mutedRow(entry, '入浴なし（予定なし）')).join('')}</div>` : ''}
         ${waiting.length ? `<h2 class="ds-heading">まだ${DS_SERVICE_LABELS[key]}の記録がない方（予定・来所あり）</h2><div class="list ds-rows">${waiting.map((entry) => mutedRow(entry, canOpen ? '未記録 ・ 押すとケア記録から手入力できます' : '未記録')).join('')}</div>` : ''}`;
     }
 
@@ -8225,7 +8278,9 @@
       const c = care || {};
       const vitals = careVitalTexts(c);
       const meal = careMealTexts(c);
-      const bath = bathStatus === 'done' ? '入浴されました' : (bathStatus === 'refused' ? '本日は入浴されませんでした' : '');
+      // bathStatus 'unplanned': 入浴の予定がない日(入浴もしていない)。「本日は入浴の予定はありません」と書く(未記録にしない。2026-12-01 原山さん「入れる」)
+      const bath = bathStatus === 'done' ? '入浴されました'
+        : (bathStatus === 'unplanned' ? '本日は入浴の予定はありません' : (bathStatus === 'refused' ? '本日は入浴されませんでした' : ''));
       const recreation = c.recreation === 'joined' ? '参加されました' : (c.recreation === 'absent' ? '本日は参加されませんでした' : '');
       return [
         { label: 'バイタル', value: vitals.join('　') },
@@ -8271,7 +8326,7 @@
       return (userIds || []).map((userId) => ({
         user: host.findUser(userId),
         care: host.care(userId),
-        bathStatus: host.bathState(userId),
+        bathStatus: dsNotebookBathState(host, userId),
         notices
       })).filter((entry) => entry.user);
     }
