@@ -1806,6 +1806,12 @@
     .un-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: #6b6385; }
     .un-text { margin: 4px 0 0; font-size: 15px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
     .un-tools { display: flex; gap: 16px; }
+    /* 特記事項の時刻(2026-12-02) */
+    .un-time { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 14px; color: #4b4566; }
+    .un-time span { white-space: nowrap; }
+    .un-time + .sb-actions, .un-time + textarea { margin-top: 10px; }
+    .un-time input { width: 9.5em; max-width: 60%; min-height: 44px; padding: 6px 10px; border: 1.5px solid #d9cfee; border-radius: 10px; background: #fff; font: inherit; font-size: 16px; }
+    .un-now { min-height: 44px; padding: 4px 12px; border: 1px solid #d9cfee; border-radius: 10px; background: #fff; font: inherit; font-size: 14px; }
     .ds-notes-open { min-height: 40px; margin-top: 8px; padding: 0 12px; border: 1px solid #d9cfee; border-radius: 10px; background: #f6f1fd; color: #4b3d85; font: inherit; font-weight: 700; cursor: pointer; }
     @media (max-width: 420px) {
       .sb-row-main { flex-direction: column; }
@@ -11031,7 +11037,10 @@
     }
 
     // ----- 利用者ごとの特記事項 -----
-    const unUi = { host: null, userId: '', data: null, error: '', seq: 0, draft: '', editId: '', editText: '', saving: false, message: '' };
+    // 2026-12-02 原山さん「特記事項も他の記録と同様、時間が記録されるように。デフォルトは現在時刻で、時間の修正もできるように」。
+    // 書く日(date)は開いた画面の日(前の日のケア記録から開けばその日)。今日は時刻の欄に今の時刻、前の日は空から職員が入れる。
+    // 時刻は一般職員も直せる(2週間前の日まで・日次確定した日はサーバーが断る)。内容を直す・消すは主任・管理者だけ(今までどおり)
+    const unUi = { host: null, userId: '', date: '', data: null, error: '', seq: 0, draft: '', draftTime: '', editId: '', editText: '', editTime: '', saving: false, message: '' };
 
     function unDateText(dateText) {
       const parts = String(dateText || '').split('-').map(Number);
@@ -11043,7 +11052,8 @@
     function openUserNotes(host, userId) {
       if (!host || !host.call) return;
       const user = host.findUser(userId) || {};
-      Object.assign(unUi, { host: host, userId: normalizeClientUserId(userId), data: null, error: '', draft: '', editId: '', editText: '', saving: false, message: '' });
+      const date = (typeof host.businessDate === 'function' && host.businessDate()) || dsTodayJst();
+      Object.assign(unUi, { host: host, userId: normalizeClientUserId(userId), date: date, data: null, error: '', draft: '', draftTime: date === dsTodayJst() ? dsNowTime() : '', editId: '', editText: '', editTime: '', saving: false, message: '' });
       const previous = document.getElementById('dsUserNotes');
       if (previous) previous.remove();
       const overlay = document.createElement('div');
@@ -11065,6 +11075,8 @@
       overlay.addEventListener('input', (event) => {
         if (event.target.matches('[data-un-draft]')) unUi.draft = event.target.value;
         if (event.target.matches('[data-un-edit-text]')) unUi.editText = event.target.value;
+        if (event.target.matches('[data-un-draft-time]')) unUi.draftTime = event.target.value;
+        if (event.target.matches('[data-un-edit-time]')) unUi.editTime = event.target.value;
       });
       overlay.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
@@ -11129,8 +11141,9 @@
     function unTellNoted(result) {
       const host = unUi.host;
       if (!host || typeof host.setNoted !== 'function' || !result || !result.today) return;
-      if (host.businessDate && host.businessDate() !== result.today) return;
-      const noted = (result.notes || []).some((note) => note.noteDate === result.today);
+      // 前の日の画面(2026-12-02)はその日に書いたかを伝える
+      const day = unUi.date || result.today;
+      const noted = (result.notes || []).some((note) => note.noteDate === day);
       host.setNoted(unUi.userId, noted);
       const button = document.querySelector('#careSheet [data-care-notes]');
       if (button && careUi.userId === unUi.userId) button.textContent = careNotesButtonText(host, unUi.userId);
@@ -11148,24 +11161,38 @@
       }
       const name = document.getElementById('unName');
       if (name && data.displayName) name.textContent = `${data.displayName} 様`;
+      const today = data.today || dsTodayJst();
       const notes = data.notes.map((note) => {
         const editing = unUi.editId === note.noteId;
         const edited = note.updatedBy ? `<span class="sb-by">${escapeHtml(note.updatedBy)} が直しました</span>` : '';
+        // 前の日に遡って書いたものは、実際に入れた日も出す
+        const enteredOn = String(note.createdAt || '').slice(0, 10);
+        const late = enteredOn && note.noteDate && enteredOn !== note.noteDate ? `<span>（${escapeHtml(unDateText(enteredOn))}に入力）</span>` : '';
+        // 時刻は一般職員も直せる(今日と2週間前の日まで)。内容は主任・管理者だけ
+        const canTime = data.canEdit || note.noteDate === today || dsDayStaffEditable(note.noteDate, today);
+        const tools = [
+          canTime ? `<button type="button" class="sb-link" data-un-edit="${escapeHtml(note.noteId)}">${data.canEdit ? '直す' : '時刻を直す'}</button>` : '',
+          data.canEdit ? `<button type="button" class="sb-link" data-un-delete="${escapeHtml(note.noteId)}">消す</button>` : ''
+        ].join('');
         return `<div class="un-note">
-          <div class="un-meta"><b>${escapeHtml(unDateText(note.noteDate))}</b><span>${escapeHtml(note.createdBy)}</span></div>
+          <div class="un-meta"><b>${escapeHtml(unDateText(note.noteDate))}${note.time ? ` ${escapeHtml(note.time)}` : ''}</b><span>${escapeHtml(note.createdBy)}</span>${late}</div>
           ${editing
-            ? `<textarea data-un-edit-text rows="4" maxlength="500" aria-label="特記事項を直す">${escapeHtml(unUi.editText)}</textarea>
-               <div class="sb-actions"><button type="button" class="primary" data-un-edit-save ${unUi.saving ? 'disabled' : ''}>直した内容で保存</button><button type="button" data-un-edit-cancel ${unUi.saving ? 'disabled' : ''}>やめる</button></div>`
+            ? `<label class="un-time"><span>時刻</span><input type="time" data-un-edit-time value="${escapeHtml(unUi.editTime)}" aria-label="特記事項の時刻"><button type="button" class="un-now" data-un-edit-now aria-label="時刻を今にする">今</button></label>
+               ${data.canEdit ? `<textarea data-un-edit-text rows="4" maxlength="500" aria-label="特記事項を直す">${escapeHtml(unUi.editText)}</textarea>` : `<p class="un-text">${escapeHtml(note.body)}</p>`}
+               <div class="sb-actions"><button type="button" class="primary" data-un-edit-save ${unUi.saving ? 'disabled' : ''}>${data.canEdit ? '直した内容で保存' : '直した時刻で保存'}</button><button type="button" data-un-edit-cancel ${unUi.saving ? 'disabled' : ''}>やめる</button></div>`
             : `<p class="un-text">${escapeHtml(note.body)}</p>${edited}
-               ${data.canEdit ? `<div class="un-tools"><button type="button" class="sb-link" data-un-edit="${escapeHtml(note.noteId)}">直す</button><button type="button" class="sb-link" data-un-delete="${escapeHtml(note.noteId)}">消す</button></div>` : ''}`}
+               ${tools ? `<div class="un-tools">${tools}</div>` : ''}`}
         </div>`;
       }).join('');
+      const pastDay = unUi.date && unUi.date !== today;
       body.innerHTML = `
         ${unUi.message ? `<p class="sb-message" role="status">${escapeHtml(unUi.message)}</p>` : ''}
         <section class="sb-card">
+          ${pastDay ? `<p class="care-past-note" role="note">${escapeHtml(unDateText(unUi.date))}の特記事項として書きます。時刻はその時の時刻を入れてください。</p>` : ''}
           <label class="sb-field"><span>特記事項を書く</span><textarea data-un-draft rows="3" maxlength="500" placeholder="例: お風呂がぬるいと話されていた。次回は湯温を確かめてから声をかける。">${escapeHtml(unUi.draft)}</textarea></label>
+          <label class="un-time"><span>時刻</span><input type="time" data-un-draft-time value="${escapeHtml(unUi.draftTime)}" aria-label="特記事項の時刻"><button type="button" class="un-now" data-un-draft-now aria-label="時刻を今にする">今</button></label>
           <div class="sb-actions"><button type="button" class="primary" data-un-add ${unUi.saving ? 'disabled' : ''}>${unUi.saving && !unUi.editId ? '保存しています…' : '保存'}</button></div>
-          <p class="sb-legend">書いた日とあなたの名前が自動で残ります。職員だけが見られ、連絡帳（ご家族あて）には出ません。${data.canEdit ? '' : '直す・消すは主任・管理者に頼んでください。'}</p>
+          <p class="sb-legend">書いた日・時刻とあなたの名前が残ります。時刻はあとから直せます。職員だけが見られ、連絡帳（ご家族あて）には出ません。${data.canEdit ? '' : '内容を直す・消すのは主任・管理者に頼んでください。'}</p>
         </section>
         <section class="sb-card"><h3>これまでの特記事項${data.total ? `（${data.total}件）` : ''}</h3>
           ${notes || '<p class="sb-empty">特記事項はまだありません。</p>'}
@@ -11194,12 +11221,29 @@
       if (pick('[data-un-close]')) return requestCloseUserNotes();
       if (pick('[data-un-reload]')) return loadUserNotes(Boolean(unUi.data));
       if (!unUi.data || unUi.saving) return;
+      if (pick('[data-un-draft-now]')) {
+        unUi.draftTime = dsNowTime();
+        return renderUserNotes();
+      }
+      if (pick('[data-un-edit-now]')) {
+        unUi.editTime = dsNowTime();
+        return renderUserNotes();
+      }
       if (pick('[data-un-add]')) {
         if (!String(unUi.draft || '').trim()) {
           unUi.message = '特記事項の内容を入れてください。';
           return renderUserNotes();
         }
-        return unRun(unUi.host.call('addUserNote', { userId: unUi.userId, body: unUi.draft }), '特記事項を保存しました。', () => { unUi.draft = ''; });
+        const time = careToHalfWidth(unUi.draftTime || '');
+        if (!/^\d{1,2}:\d{2}$/.test(time)) {
+          unUi.message = '特記事項の時刻を入れてください（何時のことか）。';
+          return renderUserNotes();
+        }
+        const today = unUi.date === dsTodayJst();
+        return unRun(unUi.host.call('addUserNote', { userId: unUi.userId, body: unUi.draft, time, businessDate: unUi.date }), '特記事項を保存しました。', () => {
+          unUi.draft = '';
+          unUi.draftTime = today ? dsNowTime() : '';
+        });
       }
       const edit = pick('[data-un-edit]');
       if (edit) {
@@ -11207,6 +11251,7 @@
         if (!note) return;
         unUi.editId = note.noteId;
         unUi.editText = note.body;
+        unUi.editTime = note.time || '';
         unUi.message = '';
         return renderUserNotes();
       }
@@ -11215,11 +11260,20 @@
         return renderUserNotes();
       }
       if (pick('[data-un-edit-save]')) {
+        const time = careToHalfWidth(unUi.editTime || '');
+        if (!/^\d{1,2}:\d{2}$/.test(time)) {
+          unUi.message = '特記事項の時刻を「9:30」の形で入れてください。';
+          return renderUserNotes();
+        }
+        // 一般職員は時刻だけを送る(内容は主任・管理者だけが直せる)
+        if (!unUi.data.canEdit) {
+          return unRun(unUi.host.call('updateUserNote', { noteId: unUi.editId, time }), '特記事項の時刻を直しました。', () => { unUi.editId = ''; });
+        }
         if (!String(unUi.editText || '').trim()) {
           unUi.message = '特記事項の内容を入れてください。';
           return renderUserNotes();
         }
-        return unRun(unUi.host.call('updateUserNote', { noteId: unUi.editId, body: unUi.editText }), '特記事項を直しました。', () => { unUi.editId = ''; });
+        return unRun(unUi.host.call('updateUserNote', { noteId: unUi.editId, body: unUi.editText, time }), '特記事項を直しました。', () => { unUi.editId = ''; });
       }
       const remove = pick('[data-un-delete]');
       if (remove) {
