@@ -2155,6 +2155,17 @@
     .nb-card footer .nb-greeting { margin-right: auto; text-align: left; }
     /* 2026-12-01 入浴の予定がない日の「入浴しなかった」は「入浴なし」(灰色、入浴拒否の橙と分ける) */
     .status-chip.bath-none { background: #f2f4f7; color: #475467; }
+    /* 過去の日のケア記録(2026-12-02 一般職員も2週間前まで入れられる) */
+    .care-past-note { margin: 6px 0 0; padding: 8px 10px; border-radius: 10px; background: #fff4e5; color: #8a4b00; font-size: 14px; line-height: 1.5; }
+    .care-item-time { margin-top: 8px; }
+    /* 日次確定済みの日を一般職員が開いたとき(見るだけ)の一言・一覧の「確定済み」(2026-12-02) */
+    .cd-lock-note { margin: 10px 16px 0; }
+    .status-chip.finalized { background: #f2f4f7; color: #344054; }
+    /* 処置: 時刻と内容をはじめから出す(2026-12-02 原山さん「処置内容が入力できない」) */
+    .care-treat-new { margin-top: 10px; padding: 10px 12px; border: 1px dashed #38bdf8; border-radius: 12px; background: #f0f9ff; }
+    .care-treat-new .care-choice-label { margin-top: 0; }
+    .care-treat-new .care-treat-add { margin-bottom: 0; border-style: solid; }
+    .care-treat-now { min-height: 44px; padding: 4px 12px; border: 1px solid var(--line, #e0e3e7); border-radius: 10px; background: #fff; font: inherit; font-size: 14px; }
     /* @@DS_EXTRA_CSS END@@ */
 
     .hidden { display: none !important; }
@@ -2518,7 +2529,7 @@
       </div>
       <div class="panel">
         <h2>職員を選ぶ</h2>
-        <p id="loginScopeNote" class="login-scope-note">現場職員用のログインです。主任・管理者は、管理用の画面（事務所のパソコンなど）から入ってください。</p>
+        <p id="loginScopeNote" class="login-scope-note">現場の記録のログインです。主任・管理者もここから入って記録できます。管理の仕事は、管理用の画面（事務所のパソコンなど）から入ってください。</p>
         <div class="list" id="loginStaffList"></div>
         <div id="loginPinArea" class="hidden" style="margin-top:14px">
           <label>PIN<input id="loginPin" type="password" inputmode="numeric" autocomplete="off" placeholder="4桁以上の数字"></label>
@@ -2793,7 +2804,7 @@
     const API_URL = 'https://script.google.com/macros/s/AKfycbwGN4qNNqwPj6XwXDqH3zWXFh-DYLdzDxLFOeCBX6sqY-1vUbka8KvTcHA-7rkSv4kj-w/exec';
     // 管理用の画面の URL。2026-11-19 から現場用の画面からは開かない(主任・管理者は管理用の URL から直接入る)。デモ版を作るスクリプトが置き換えるので残す
     const MANAGER_APP_URL = 'https://script.google.com/macros/s/AKfycbwlYMPpDFBto10KXQ99anjiNcFyGu2nSztVdxwni9di-bCj5o4g2csDuyAZODlUJ4kVQA/exec';
-    const STAFF_ENTRY_ONLY_MESSAGE = 'この画面は現場職員用です。主任・管理者は、管理用の画面から入ってください。';
+    const STAFF_ENTRY_ONLY_MESSAGE = 'この画面には入れない設定です。管理用の画面から入ってください。';
     // デモ版(GitHub公開用/demo/)を作るときだけ true になる(scripts/build-demo-scanner.js)。
     // 画面の「デモ」表示はこれだけで決める。送信のたびにサーバーへ伝え、本番とデモの取り違えを断ってもらう。
     const IS_DEMO = false;
@@ -3449,12 +3460,6 @@
     }
 
     async function restoreSession() {
-      // 現場用の画面は現場職員だけ(2026-11-19)。反映前に主任・管理者で入ったままの端末は、ログインを消して現場職員のログイン画面にする
-      if (app.staffRole === 'leader' || app.staffRole === 'admin') {
-        clearSession();
-        showLogin(STAFF_ENTRY_ONLY_MESSAGE);
-        return;
-      }
       // 職員は、ログイン確認と今日の一覧の取得を同時に始める(順番に待たない)
       app.statePrefetch = api('scanState', { businessDate: todayStr() }).catch(() => null);
       let actor;
@@ -3480,12 +3485,8 @@
       app.staffRole = actor.role || 'staff';
       localStorage.setItem(STORAGE.staffName, app.staffName);
       localStorage.setItem(STORAGE.staffRole, app.staffRole);
-      if (app.staffRole === 'leader' || app.staffRole === 'admin') {
-        // サーバーが断るので通常は来ない(念のため)
-        clearSession();
-        showLogin(STAFF_ENTRY_ONLY_MESSAGE);
-        return;
-      }
+      // 2026-12-02 から主任・管理者も現場の画面で記録する(原山さん「一般職員用のURLに管理者も出てくるように」)。
+      // 入れない役割はサーバーが STAFF_ENTRY_ONLY で断り、api() がログイン画面へ戻す
       document.getElementById('loginMessage').textContent = '';
       document.getElementById('loginScreen').classList.add('hidden');
       showView('scanView');
@@ -4807,15 +4808,17 @@
       const today = todayStr();
       const date = view ? view.date : today;
       document.getElementById('todayView').classList.toggle('is-past-day', Boolean(view));
+      // 2週間前の日までは入力できる(2026-12-02 原山さん)。それより前は見るだけ
+      const editable = Boolean(view) && dsDayStaffEditable(date, today);
       document.getElementById('todayDate').textContent = view
-        ? '見るだけ（直すときは主任・管理者へ）'
+        ? (editable ? '過去の日の記録を入れられます（2週間前まで）' : '見るだけ（2週間より前は主任・管理者へ）')
         : new Date().toLocaleDateString('ja-JP', { month: 'long', day: 'numeric', weekday: 'long' });
       document.getElementById('todayTitle').textContent = view ? `${dsDayShortLabel(date, today)}の記録` : '今日の記録';
       document.getElementById('todayLead').textContent = view
-        ? '利用者を押すと、その方のこの日の記録を時刻の順に見られます。'
+        ? (editable ? `利用者を選ぶと、この日のバイタルや食事などを入れられます。入れたことと入れた日時は記録に残ります。${scannerLocksFinalized() ? '「確定済み」の方は見るだけです。' : ''}` : '利用者を押すと、その方のこの日の記録を時刻の順に見られます。')
         : '利用者を選ぶと、バイタルや食事などを記録できます。';
       document.getElementById('todayFilterPlanned').textContent = view ? 'この日の予定' : '今日の予定';
-      dsDayBarSync(document.getElementById('todayDayBar'), date, today, '見ています（見るだけ）');
+      dsDayBarSync(document.getElementById('todayDayBar'), date, today, editable ? '入れています' : '見ています（見るだけ）');
     }
 
     function renderToday() {
@@ -4902,6 +4905,8 @@
         // 入浴の予定がない日の「入浴しなかった」は「入浴なし」(2026-12-01)
         if (!cancelled && record) marks.push(dsBathChipHtml(record, plan));
         if (!cancelled && record && record.usageActual === 'half_am') marks.push('<span class="status-chip half">午前のみ</span>');
+        // 日次確定済み(一般職員は見るだけ。2026-12-02)
+        if (record && record.confirmedStatus === 'finalized') marks.push('<span class="status-chip finalized">確定済み</span>');
         marks.push(feeBadgeHtml(dayHost, user.userId));
         marks.push(dsNotedTagHtml(dayHost, user.userId));
         const reason = cancelled && record.cancelReason ? ` / ${escapeHtml(record.cancelReason)}` : '';
@@ -4916,9 +4921,11 @@
       list.querySelectorAll('[data-day-user]').forEach((button) => {
         // キャンセルの方は取消メニュー、それ以外はケア記録の入力を開く
         button.addEventListener('click', () => {
-          // 今日以外の日は見るだけ: その方のその日の記録を時刻の順に開く(版53の「1人の1日」)
+          // 今日以外の日: 2週間前の日まではその日のケア記録を開いて入れられる(2026-12-02)。
+          // それより前は見るだけで、その方のその日の記録を時刻の順に開く(版53の「1人の1日」)
           if (app.dayView) {
-            openCareDay(scannerCareHost, button.dataset.dayUser, app.dayView.date);
+            if (dsDayStaffEditable(app.dayView.date, todayStr())) openCareForm(scannerPastCareHost(app.dayView), button.dataset.dayUser);
+            else openCareDay(scannerCareHost, button.dataset.dayUser, app.dayView.date);
             return;
           }
           const record = recordFor(button.dataset.dayUser);
@@ -5024,6 +5031,8 @@
       feeItems: () => app.feeItems,
       feeRecords: () => app.feeRecords,
       call: (name, payload) => api(name, payload),
+      // 一般職員は日次確定した日の記録を直せない(2026-12-02 原山さん。主任・管理者は今までどおり)。shared の careFinalizedLocked が使う
+      lockFinalized: () => scannerLocksFinalized(),
       noted: (userId) => app.notedUserIds.has(normalizeClientUserId(userId)),
       setNoted: (userId, noted) => {
         const id = normalizeClientUserId(userId);
@@ -5087,6 +5096,11 @@
       recordDepartureAll: (userIds, time) => scannerRecordManyManual('departure', userIds, time)
     });
 
+    // 現場の画面に一般職員が入っているか(主任・管理者でなければ true)。日次確定済みの方の記録は見るだけにする(サーバーも断る)
+    function scannerLocksFinalized() {
+      return !['leader', 'admin'].includes(app.staffRole);
+    }
+
     // 今日以外の日の記録一覧(見るだけ)へ渡す接続部分。app.dayView に読み込んだその日の記録だけを使う
     // (今日の記録・送信待ち・端末の控えには触れない。save・送信待ちの列が無いので、直す欄・まとめて記録するボタンは出ない)
     function scannerDayViewHost(view) {
@@ -5104,6 +5118,62 @@
         call: (name, payload) => api(name, payload),
         canEditPast: () => false
       };
+    }
+
+    // 過去の日(2週間前まで)のケア記録を入れる接続部分(2026-12-02 原山さん「一般職員が遡って記録できるように」)。
+    // app.dayView に読み込んだその日の記録だけを読み書きする(今日の記録・送信待ちの列・端末の控えには混ぜない)。
+    // 保存はその場でサーバーへ送る(電波が無いと保存できない。画面に「保存できませんでした」と出て、入力は残る)。
+    // キャンセル・午前終了などのメニューは出さない(記録の取り消しは時刻の下の「この記録を取り消す」)
+    function scannerPastCareHost(view) {
+      const findIn = (items, userId) => dayViewFind(items, userId);
+      const replaceIn = (items, item) => {
+        const id = normalizeClientUserId(item.userId);
+        return (items || []).filter((row) => normalizeClientUserId(row.userId) !== id).concat([Object.assign({}, item, { userId: id })]);
+      };
+      const stillShown = () => app.dayView === view;
+      const takeResult = (result) => {
+        if (!result || !stillShown()) return;
+        if (result.careRecord) view.careRecords = replaceIn(view.careRecords, result.careRecord);
+        if (result.record) view.records = replaceIn(view.records, result.record);
+        renderToday();
+      };
+      return Object.assign({}, scannerDayViewHost(view), {
+        viewOnly: false,
+        pastDay: true,
+        lockFinalized: () => scannerLocksFinalized(),
+        care: (userId) => findIn(view.careRecords, userId) || {},
+        bathState: (userId) => {
+          const record = findIn(view.records, userId);
+          if (!record) return '';
+          if (record.bathStatus === 'refused') return 'refused';
+          return safeJson(record.actualFlags, {}).bath ? 'done' : '';
+        },
+        save: (payload) => api('saveCareRecord', Object.assign({}, payload, { businessDate: view.date })),
+        applySaved: (userId, result) => takeResult(result),
+        feedback: (text) => { document.getElementById('todayFeedback').textContent = text; },
+        orderedUserIds: () => app.todayVisibleIds.slice(),
+        noted: (userId) => view.notedUserIds.has(normalizeClientUserId(userId)),
+        setNoted: (userId, noted) => {
+          const id = normalizeClientUserId(userId);
+          if (noted) view.notedUserIds.add(id);
+          else view.notedUserIds.delete(id);
+          if (stillShown()) renderToday();
+        },
+        addFeeRecordLocally: (record) => {
+          if (record) view.feeRecords = view.feeRecords.concat([Object.assign({}, record, { userId: normalizeClientUserId(record.userId) })]);
+        },
+        removeFeeRecordLocally: (feeId) => {
+          view.feeRecords = view.feeRecords.filter((record) => record.feeId !== feeId);
+        },
+        onFeeChanged: () => { if (stillShown()) renderToday(); },
+        // 実費は2週間前の日まで(サーバーも同じ決まりで確かめる)
+        canEditPast: () => dsDayStaffEditable(view.date, todayStr()),
+        clearService: async (userId, service) => {
+          const result = await api('setDailyStatus', { businessDate: view.date, userId, clearService: service });
+          takeResult(result);
+          return true;
+        }
+      });
     }
 
     // 記録一覧の「来所した方の昼食をまとめて記録」(2026-11-19 原山さん「昼食にも空欄の方を全量にするボタンを」)。
@@ -5595,6 +5665,16 @@
 
     // 時刻の欄。QRを読むと自動で入り、QRが読めなかったときは時刻を入れて保存すると記録になる
     const CARE_TIME_KEYS = ['arrivalTime', 'departureTime', 'bathTime', 'lunchTime', 'snackTime'];
+    // バイタル・水分・レク・機能訓練の時刻の欄(2026-12-02 原山さん「各種記録の時間がすべて残るように」「時刻を変更できるように」「水分量に時刻の欄を」)。
+    // シートの「記録した時刻」(itemTimes「バイタル 10:40／水分 11:00」)に入る。サーバーの ITEM_TIME_FIELDS と同じ名前。
+    // 今日は、その項目を初めて入れたときに今の時刻が入る(直せる)。過去の日は自動では入れない(その日の時刻を入れてもらう)
+    const CARE_ITEM_TIME_KEYS = { vitalTime: 'バイタル', fluidTime: '水分', recreationTime: 'レク', trainingTime: '機能訓練' };
+    const CARE_ITEM_TIME_FIELDS = {
+      vitalTime: ['temperature', 'bpHigh', 'bpLow', 'pulse', 'spo2', 'weight'],
+      fluidTime: ['fluidMl'],
+      recreationTime: ['recreation'],
+      trainingTime: ['training']
+    };
 
     function careValuesFrom(care, bathStatus) {
       const values = {};
@@ -5602,8 +5682,25 @@
         const raw = care && careHas(care[key]) ? care[key] : '';
         values[key] = CARE_TIME_KEYS.includes(key) ? careTimeText(raw) : String(raw);
       });
+      const itemTimes = careItemTimes(care && care.itemTimes);
+      Object.keys(CARE_ITEM_TIME_KEYS).forEach((key) => { values[key] = itemTimes[CARE_ITEM_TIME_KEYS[key]] || ''; });
       values.bathStatus = bathStatus || '';
       return values;
+    }
+
+    // 項目の時刻の欄(「今」のボタンつき)。時刻の欄は押すと時刻を選べる
+    function careItemTimeField(key, label, value) {
+      return `<label class="care-field care-item-time"><span>${label}</span><span class="care-time"><input type="time" data-care="${key}" value="${escapeHtml(value)}" aria-label="${label}"><button type="button" data-care-now="${key}" aria-label="${label}を今の時刻にする">今</button></span></label>`;
+    }
+
+    // 今日のケア記録で、その項目を初めて入れたら時刻の欄に今の時刻を入れる(空のときだけ。過去の日は入れない)
+    function careFillItemTime(form, field) {
+      if (!form || !careUi.host || (careUi.businessDate || careUi.host.businessDate()) !== dsTodayJst()) return;
+      Object.keys(CARE_ITEM_TIME_FIELDS).forEach((key) => {
+        if (!CARE_ITEM_TIME_FIELDS[key].includes(field)) return;
+        const input = form.querySelector(`[data-care="${key}"]`);
+        if (input && !input.value) input.value = dsNowTime();
+      });
     }
 
     // 排泄の記録「10:30 尿 普通／13:15 便 多量 軟便」を1回ずつに分ける(読めない部分は飛ばす。検査はサーバー)
@@ -5820,9 +5917,26 @@
         ? '<span class="status-chip noted" aria-label="この日の特記事項は記入済み">特記事項 済</span>' : '';
     }
 
+    // 一般職員は日次確定した日(その方のその日の日次実績が確定済み)の記録を直せない(2026-12-02 原山さん「日次確定した日は不可」。サーバーも断る)。
+    // host.lockFinalized() が true の画面(現場の画面に一般職員が入っているとき)だけ、確定済みの方は入力の画面の代わりに「時刻の順の記録」(見るだけ)を開く。
+    // 管理画面(Index.html)は lockFinalized を持たないので今までどおり
+    const CARE_FINALIZED_LOCK_MESSAGE = 'この日は日次確定済みのため、見るだけです。直すときは、主任・管理者に確定を取り消してもらってください。';
+
+    function careFinalizedLocked(host, userId) {
+      if (!host || typeof host.lockFinalized !== 'function' || !host.lockFinalized()) return false;
+      const record = typeof host.record === 'function' ? host.record(userId) : null;
+      return Boolean(record && record.confirmedStatus === 'finalized');
+    }
+
     function openCareForm(host, userId) {
       const user = host.findUser(userId);
       if (!user) return;
+      if (careFinalizedLocked(host, user.userId)) {
+        closeCareForm(true);
+        if (host.call) openCareDay(host, user.userId, host.businessDate(), CARE_FINALIZED_LOCK_MESSAGE);
+        else if (host.feedback) host.feedback(CARE_FINALIZED_LOCK_MESSAGE);
+        return;
+      }
       const previousCare = document.getElementById('careSheet');
       if (previousCare) previousCare.remove(); // 次の方へ進むときは、戻る履歴を積み直さない
       clearTimeout(careUi.timer);
@@ -5843,7 +5957,7 @@
       backdrop.innerHTML = `
         <form class="sheet care-sheet" novalidate role="dialog" aria-modal="true" aria-labelledby="careTitle">
           <div class="care-head">
-            <div><h3 id="careTitle" tabindex="-1">${escapeHtml(user.displayName)} 様${dsCareHouseMark(user)}</h3><p class="sub">${escapeHtml(careDateLabel(host.businessDate()))}のケア記録</p><p class="care-auto">入れた項目は、その都度自動で保存します。</p></div>
+            <div><h3 id="careTitle" tabindex="-1">${escapeHtml(user.displayName)} 様${dsCareHouseMark(user)}</h3><p class="sub">${escapeHtml(careDateLabel(host.businessDate()))}のケア記録</p><p class="care-auto">入れた項目は、その都度自動で保存します。</p>${host.businessDate() !== dsTodayJst() ? `<p class="care-past-note" role="note">${escapeHtml(careDateLabel(host.businessDate()))}の記録です。時刻はその時の時刻を入れてください。</p>` : ''}</div>
             <button type="button" class="care-close" data-care-close aria-label="閉じる">×</button>
           </div>
           <fieldset class="care-group"><legend>送迎</legend>
@@ -5862,6 +5976,7 @@
               ${careNumberField('spo2', 'SpO2', '%', v.spo2, 'numeric', '')}
               ${careWeightNeeded(user, host.care(user.userId)) ? careWeightFieldHtml(user, v.weight) : '<div class="care-weight-slot"><button type="button" class="care-weight-add" data-care-weight-add>＋ 体重を入れる</button></div>'}
             </div>
+            <div class="care-grid two care-time-row">${careItemTimeField('vitalTime', '測った時刻', v.vitalTime)}</div>
             ${host.call ? '<button type="button" class="ds-vhist-open" data-care-vhist>過去2週間の記録を見る</button>' : ''}
           </fieldset>
           <fieldset class="care-group"><legend>昼食・おやつ（摂取量）</legend>
@@ -5880,6 +5995,7 @@
               ${careNumberField('fluidMl', '1日の合計', 'ml', v.fluidMl, 'numeric', '')}
               <div class="care-add" role="group" aria-label="水分量を足す">${[100, 150, 200].map((amount) => `<button type="button" data-care-add="${amount}">＋${amount}</button>`).join('')}</div>
             </div>
+            <div class="care-grid two care-time-row">${careItemTimeField('fluidTime', '水分の時刻', v.fluidTime)}</div>
           </fieldset>
           <fieldset class="care-group"><legend>入浴</legend>
             <div class="care-grid two care-time-row">
@@ -5911,18 +6027,29 @@
           <fieldset class="care-group care-treat"><legend>処置</legend>
             ${(v.treatment === 'done' || v.treatment === 'none') ? `<p class="care-hint">以前の入力：処置 ${v.treatment === 'done' ? `行った${careHas(v.treatmentNote) ? `（${escapeHtml(v.treatmentNote)}）` : ''}` : 'なし'}（時刻なし）</p>` : ''}
             ${host.call ? `<div class="care-treat-list" data-treat-list></div>
-            <button type="button" class="care-treat-add" data-treat-add>＋ 処置を記録する</button>
-            <p class="care-hint">押すと今の時刻で1回分が増えます。写真は1回に${CARE_TREATMENT_PHOTO_MAX}枚まで。写真は連絡帳・印刷には出ません。</p>` : ''}
+            <div class="care-treat-new" data-treat-new>
+              <p class="care-choice-label">処置を記録する</p>
+              <div class="care-toilet-top">
+                <span class="care-toilet-kind">時刻</span>
+                <input type="time" data-treat-new-time value="${host.businessDate() === dsTodayJst() ? dsNowTime() : ''}" aria-label="処置の時刻">
+                <button type="button" class="care-treat-now" data-treat-new-now aria-label="処置の時刻を今にする">今</button>
+              </div>
+              <label class="care-field care-treat-note"><span>処置の内容</span><input data-treat-new-note maxlength="${CARE_TREATMENT_NOTE_MAX}" autocomplete="off" placeholder="例: 右ひざの擦り傷に軟膏、湿布、点眼"></label>
+              <button type="button" class="care-treat-add" data-treat-add>この内容で処置を記録する</button>
+            </div>
+            <p class="care-hint">時刻と内容を入れて押すと1回分が記録されます。記録した後も、時刻・内容は下の欄で直せます。写真は記録した後に1回${CARE_TREATMENT_PHOTO_MAX}枚まで。写真は連絡帳・印刷には出ません。</p>` : ''}
           </fieldset>
           <fieldset class="care-group care-training"><legend>機能訓練</legend>
             ${careChoice('training', 'やったかどうか', CARE_TRAINING_CHOICES, v.training)}
+            <div class="care-grid two care-time-row">${careItemTimeField('trainingTime', '機能訓練の時刻', v.trainingTime)}</div>
           </fieldset>
           <fieldset class="care-group care-rec"><legend>レクリエーション</legend>
             ${careChoice('recreation', '参加の有無', CARE_RECREATION_CHOICES, v.recreation)}
+            <div class="care-grid two care-time-row">${careItemTimeField('recreationTime', 'レクの時刻', v.recreationTime)}</div>
           </fieldset>
           <label class="care-field care-note"><span>連絡帳への連絡事項（任意）</span><textarea data-care="notebookNote" rows="3" maxlength="500" placeholder="例: 歌の時間をとても楽しまれていました。">${escapeHtml(v.notebookNote)}</textarea></label>
           <p class="care-status" role="status" aria-live="polite"></p>
-          <div class="care-confirm hidden" role="alert">保存できていない入力があります。
+          <div class="care-confirm hidden" role="alert"><span data-care-confirm-text>保存できていない入力があります。</span>
             <div><button type="button" data-care-keep>入力に戻る</button><button type="button" data-care-discard>保存せずに閉じる</button></div>
           </div>
           <div class="care-links">
@@ -5965,6 +6092,8 @@
         if (event.target.closest('[data-choice-value], [data-care-now], [data-care-add], [data-toilet-add], [data-toilet-del], [data-toilet-set], [data-med-add], [data-med-del], [data-med-set]')) careScheduleSave(CARE_SAVE_DELAY.tap);
       });
       form.addEventListener('change', (event) => {
+        const field = event.target.closest('[data-care]');
+        if (field && field.value) careFillItemTime(form, field.dataset.care);
         if (event.target.closest('[data-care], [data-toilet-time], [data-med-time]')) careScheduleSave(CARE_SAVE_DELAY.change);
       });
       // バイタルを入れ終えて次の欄へ移ったとき(打った欄から離れた)は、待たずに送る。打っている途中は送らない
@@ -6003,6 +6132,7 @@
         const input = form.querySelector('[data-care="fluidMl"]');
         const current = Number(careToHalfWidth(input.value)) || 0;
         input.value = String(Math.min(3000, current + Number(button.dataset.careAdd)));
+        careFillItemTime(form, 'fluidMl');
       }));
       form.querySelectorAll('[data-choice]').forEach((group) => {
         group.querySelectorAll('[data-choice-value]').forEach((button) => button.addEventListener('click', () => {
@@ -6012,6 +6142,7 @@
           group.querySelectorAll('[data-choice-value]').forEach((item) => {
             item.setAttribute('aria-pressed', String(item.dataset.choiceValue === next));
           });
+          if (next) careFillItemTime(form, group.dataset.choice);
           // 入浴方法を選んだら「入浴した」も同時に選ぶ(入力の手間を減らす)
           if (group.dataset.choice === 'bathType' && next) {
             const bath = form.querySelector('[data-choice="bathStatus"]');
@@ -6248,14 +6379,33 @@
         return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
       };
       box.addEventListener('click', (event) => {
+        if (event.target.closest('[data-treat-new-now]')) {
+          const timeInput = box.querySelector('[data-treat-new-time]');
+          if (timeInput) timeInput.value = now();
+          return;
+        }
         if (event.target.closest('[data-treat-add]')) {
           if (careTreatUi.busy) return;
+          // 2026-12-02 原山さん「処置内容が入力できない」: 以前は「＋ 処置を記録する」を押して送れた後にだけ内容の欄が出ていた。
+          // 時刻と内容の欄をはじめから出し、入れてから記録する
+          const timeInput = box.querySelector('[data-treat-new-time]');
+          const noteInput = box.querySelector('[data-treat-new-note]');
+          const time = careToHalfWidth(timeInput ? timeInput.value : '');
+          const note = noteInput ? noteInput.value.trim() : '';
+          if (!/^\d{1,2}:\d{2}$/.test(time)) {
+            careTreatUi.message = '処置の時刻を入れてください。';
+            careTreatUi.error = true;
+            renderCareTreatments(form);
+            if (timeInput) timeInput.focus();
+            return;
+          }
           const businessDate = careUi.businessDate || careUi.host.businessDate();
           const clientKey = careTreatAddKey(careUi.userId, businessDate);
-          careTreatCall(form, 'saveTreatment', { userId: careUi.userId, businessDate, time: now(), note: '', clientKey }, '処置を1回足しました。内容を入れて、写真があれば撮ってください。').then((result) => {
+          careTreatCall(form, 'saveTreatment', { userId: careUi.userId, businessDate, time, note, clientKey }, note ? '処置を記録しました。写真があれば撮ってください。' : '処置を記録しました。内容は下の欄で入れられます。').then((result) => {
             if (result && careTreatUi.pendingAdd && careTreatUi.pendingAdd.key === clientKey) careTreatUi.pendingAdd = null;
-            const row = result && form.querySelector(`[data-treat-id="${result.treatmentId}"] [data-treat-note]`);
-            if (row) row.focus();
+            if (!result) return;
+            if (noteInput) noteInput.value = '';
+            if (timeInput) timeInput.value = businessDate === dsTodayJst() ? now() : '';
           });
           return;
         }
@@ -6513,6 +6663,32 @@
       return Boolean(document.getElementById('careSheet')) && Object.keys(careChangedFields(careCurrentValues())).length > 0;
     }
 
+    // 処置の欄に、まだ送っていない入力があるか(2026-12-02 点検の指摘: 新しい内容の欄は「この内容で処置を記録する」を押すまで送らないので、
+    // 押さずに閉じると何も言わずに消えていた)。あれば確かめに出す文、無ければ空。送っている最中は、その送信に任せて空を返す
+    function careTreatPending() {
+      const form = document.querySelector('#careSheet form');
+      if (!form || careTreatUi.busy) return '';
+      const newNote = form.querySelector('[data-treat-new-note]');
+      if (newNote && newNote.value.trim()) return '処置の内容が、まだ記録されていません。「この内容で処置を記録する」を押してください。';
+      const changed = Array.from(form.querySelectorAll('[data-treat-id]')).some((row) => {
+        const treatment = careTreatUi.list.find((item) => item.treatmentId === row.dataset.treatId);
+        if (!treatment) return false;
+        const time = row.querySelector('[data-treat-time]');
+        const note = row.querySelector('[data-treat-note]');
+        return (time && careTimeText(time.value) !== treatment.time) || (note && note.value.trim() !== (treatment.note || ''));
+      });
+      return changed ? '処置の直しが、まだ送られていません。欄の外を押してから閉じてください。' : '';
+    }
+
+    function showCareConfirm(text) {
+      const confirm = document.querySelector('#careSheet .care-confirm');
+      if (!confirm) return;
+      const label = confirm.querySelector('[data-care-confirm-text]');
+      if (label) label.textContent = text || '保存できていない入力があります。';
+      confirm.classList.remove('hidden');
+      confirm.scrollIntoView({ block: 'nearest' });
+    }
+
     function careValidate(changed, values) {
       for (const key of Object.keys(CARE_NUMBER_RULES)) {
         if (!(key in changed) || changed[key] === '') continue;
@@ -6524,7 +6700,7 @@
         }
         changed[key] = text;
       }
-      for (const key of CARE_TIME_KEYS) {
+      for (const key of CARE_TIME_KEYS.concat(Object.keys(CARE_ITEM_TIME_KEYS))) {
         if (key in changed && changed[key] !== '' && !/^\d{1,2}:\d{2}$/.test(careToHalfWidth(changed[key]))) {
           return { key, message: '時刻は「9:30」の形で入力してください。' };
         }
@@ -6756,6 +6932,11 @@
         careFocusProblem();
         return;
       }
+      const treatPending = careTreatPending();
+      if (treatPending) {
+        showCareConfirm(treatPending);
+        return;
+      }
       const name = (host.findUser(userId) || {}).displayName || '';
       const saved = careUi.savedCount > 0;
       if (goNext) {
@@ -6789,13 +6970,14 @@
         setCareSaving(false);
         if (token !== careUi.token || !document.getElementById('careSheet')) return;
         if (!ok || careIsDirty()) {
-          const confirm = document.querySelector('#careSheet .care-confirm');
-          if (confirm) {
-            confirm.classList.remove('hidden');
-            confirm.scrollIntoView({ block: 'nearest' });
-          }
+          showCareConfirm('');
           return;
         }
+      }
+      const treatPending = careTreatPending();
+      if (treatPending) {
+        showCareConfirm(treatPending);
+        return;
       }
       closeCareForm(true);
     }
@@ -6803,7 +6985,7 @@
     function closeCareForm(force) {
       const existing = document.getElementById('careSheet');
       if (!existing) return;
-      if (!force && careIsDirty()) return;
+      if (!force && (careIsDirty() || careTreatPending())) return;
       clearTimeout(careUi.timer);
       careUi.timer = 0;
       existing.remove();
@@ -6814,7 +6996,7 @@
     // スマホ・ブラウザの「戻る」でケア記録を閉じる。未保存の入力があれば閉じずに確認を出す
     function careSheetBack() {
       if (!document.getElementById('careSheet')) return;
-      if (careUi.saving || careUi.timer || careIsDirty()) {
+      if (careUi.saving || careUi.timer || careIsDirty() || careTreatPending()) {
         GinNav.push('careSheet', careSheetBack);
         requestCloseCareForm();
         return;
@@ -10131,7 +10313,7 @@
       (d.notes || []).forEach((note) => put(note.time, 'note', '特記事項', note.body));
       (d.fees || []).forEach((fee) => put(fee.time, 'fee', '実費', `${fee.itemName}${Number(fee.quantity) > 1 ? ` ×${fee.quantity}` : ''}`));
       if (careHas(c.departureTime) || c.departureTransport) put(c.departureTime, 'time', '送り', transport(c.departureTransport));
-      if (careHas(c.fluidMl)) untimed.push({ time: '', kind: 'fluid', label: '水分', text: `1日の合計 ${c.fluidMl}ml` });
+      if (careHas(c.fluidMl)) put(itemTimes['水分'], 'fluid', '水分', `1日の合計 ${c.fluidMl}ml`);
       if (careHas(c.notebookNote)) untimed.push({ time: '', kind: 'nb', label: '連絡帳の連絡事項', text: String(c.notebookNote) });
       // 時刻の順(同じ時刻は上で入れた順のまま)
       const order = timed.map((item, index) => ({ item, index }));
@@ -10152,7 +10334,8 @@
       return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
     }
 
-    function openCareDay(host, userId, dateText) {
+    // note: 上に出す一言(日次確定済みで見るだけのときなど)。前の日・次の日へ移ると消す
+    function openCareDay(host, userId, dateText, note) {
       if (!host || !host.call) return;
       dsCdUi.host = host;
       dsCdUi.userId = normalizeClientUserId(userId);
@@ -10172,6 +10355,7 @@
           <div class="nb-title"><strong>時刻の順の記録</strong><span>${escapeHtml(user.displayName || '')} 様${dsIsCareHouse(user) ? '（ケアハウス）' : ''}</span></div>
           <span></span>
         </div>
+        ${note ? `<p class="care-past-note cd-lock-note" role="note" data-cd-lock-note>${escapeHtml(note)}</p>` : ''}
         <div class="um-body cd-body-wrap" id="dsCdBody"></div>`;
       document.body.appendChild(overlay);
       if (!GinNav.isTop('dsCareDay')) GinNav.push('dsCareDay', closeCareDay);
@@ -10180,6 +10364,8 @@
         const shift = event.target.closest('[data-cd-shift]');
         if (shift && !shift.disabled) {
           dsCdUi.date = dsCdShiftDate(dsCdUi.date, Number(shift.dataset.cdShift));
+          const lockNote = overlay.querySelector('[data-cd-lock-note]');
+          if (lockNote) lockNote.remove();
           loadCareDay();
         }
         if (event.target.closest('[data-cd-retry]')) loadCareDay();
@@ -11175,6 +11361,15 @@
       const weekday = '日月火水木金土'.charAt(new Date(year, month - 1, day).getDay());
       const thisYear = Number(String(todayText || dsTodayJst()).slice(0, 4));
       return `${year === thisYear ? '' : `${year}年`}${month}月${day}日（${weekday}）`;
+    }
+
+    // 一般職員が現場の画面で遡って入れられる日数(2026-12-02 原山さん「2週間前まで」)。サーバーの STAFF_BACKDATE_DAYS と同じ
+    const DS_STAFF_BACKDATE_DAYS = 14;
+
+    // 現場の画面でこの日を入力できるか(今日より前で、2週間前の日まで)。今日は今までどおりの画面
+    function dsDayStaffEditable(dateText, todayText) {
+      const today = todayText || dsTodayJst();
+      return /^\d{4}-\d{2}-\d{2}$/.test(String(dateText || '')) && dateText < today && dateText >= dsDayShift(today, -DS_STAFF_BACKDATE_DAYS);
     }
 
     // 選べるのは今日まで。日付の形でないとき(iPad の「リセット」で空にしたときなど)は null
