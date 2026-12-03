@@ -2640,7 +2640,7 @@
         <div class="ds-daybar" id="todayDayBar" role="group" aria-label="見る日を選ぶ">
           <div class="ds-daybar-row">
             <button type="button" data-day-step="-1" aria-label="前の日を見る">‹ 前の日</button>
-            <label class="ds-daybar-pick"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span data-day-label>今日</span><input type="date" id="todayDayInput" data-day-input aria-label="見る日を選ぶ（押すとカレンダーが開きます）"></label>
+            <label class="ds-daybar-pick"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span data-day-label>今日</span><input type="date" id="todayDayInput" data-day-input data-page-update-ignore aria-label="見る日を選ぶ（押すとカレンダーが開きます）"></label>
             <button type="button" data-day-step="1" aria-label="次の日を見る">次の日 ›</button>
           </div>
           <div class="ds-daybar-note" data-day-note role="status" hidden><span data-day-note-text></span><button type="button" data-day-today>今日に戻る</button></div>
@@ -2655,7 +2655,7 @@
         <div class="panel">
           <div class="material-search">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-            <input id="todaySearch" placeholder="名前・ふりがなで絞り込み" aria-label="今日の利用者を検索" autocomplete="off" type="search">
+            <input id="todaySearch" data-page-update-ignore placeholder="名前・ふりがなで絞り込み" aria-label="今日の利用者を検索" autocomplete="off" type="search">
             <button id="clearTodaySearch" class="search-clear hidden" aria-label="今日の検索を消す">×</button>
           </div>
           <div class="filter-bar" role="group" aria-label="今日の表示を絞り込み">
@@ -2676,7 +2676,7 @@
         <div class="panel users-panel">
           <div class="material-search">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-            <input id="userSearch" placeholder="名前・ふりがなで検索" autocomplete="off" aria-label="利用者を検索">
+            <input id="userSearch" data-page-update-ignore placeholder="名前・ふりがなで検索" autocomplete="off" aria-label="利用者を検索">
             <button id="clearUserSearch" class="search-clear hidden" aria-label="検索文字を消す">×</button>
           </div>
           <p id="userSearchStatus" class="search-status" aria-live="polite"></p>
@@ -2685,7 +2685,7 @@
         </div>
       </section>
 
-      <section id="settingsView" class="view">
+      <section id="settingsView" class="view" data-page-update-ignore>
         <div class="panel hidden" id="settingsLock">
           <h2>設定はロックされています</h2>
           <p class="note">接続設定の表示・変更には暗証番号が必要です。</p>
@@ -2760,6 +2760,20 @@
   <canvas id="qrCanvas" class="hidden"></canvas>
 
   <script>
+    // 2026-12-03 原山さん「現場の画面が新しい版を自動で読み直す仕組みを作る」。
+    // この画面に入っている script の中身を、読み込んだときに覚えておく(公開中のページと比べるため)。
+    // ここで集めるのは、この script を動かす時点までにある分(戻るボタンの script・この script)。
+    // style は比べない(ブラウザの拡張機能が style を差し込むと、毎回「違う版」に見えてしまうため。12/3 点検)。
+    // そのため、style や画面の部品だけを変えた版では自動で読み直さない(script も変えた版で読み直す)
+    const PAGE_SELF_PARTS = (function () {
+      try {
+        return Array.prototype.map.call(document.querySelectorAll('script:not([src])'), (el) => String(el.textContent || '').replace(/\r\n?/g, '\n'))
+          .filter((text) => text.trim().length > 40);
+      } catch (error) {
+        return [];
+      }
+    })();
+
     const SERVICE_META = {
       arrival: { label: '来所', short: '来', color: '#0f766e', colorDark: '#0b5a54' },
       bath: { label: '入浴', short: '入', color: '#d97706', colorDark: '#b45309' },
@@ -2922,12 +2936,18 @@
       renderToday();
       // 管理画面の「ログアウト」から戻ったときは、この画面に残っているログインも消す
       const params = new URLSearchParams(location.search);
+      if (params.has('_v')) {
+        // 新しい版へ読み直したときの印(?_v=…)は、アドレスに残さない
+        params.delete('_v');
+        const rest = params.toString();
+        history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+      }
       if (params.has('logout')) {
         clearSession();
         history.replaceState(null, '', location.pathname);
-        showLogin('ログアウトしました。');
+        showLogin('ログアウトしました。', { allowPageUpdate: true });
       } else if (!app.token) {
-        showLogin('');
+        showLogin('', { allowPageUpdate: true });
       } else {
         restoreSession();
       }
@@ -2967,7 +2987,11 @@
       document.getElementById('photoQrInput').addEventListener('change', readQrFromPhoto);
       document.getElementById('openManualRecord').addEventListener('click', openManualRecord);
       document.getElementById('manualSubmit').addEventListener('click', () => {
-        const value = document.getElementById('manualQr').value.trim();
+        const manual = document.getElementById('manualQr');
+        const value = manual.value.trim();
+        // 記録を押した値は「送った値」として扱う(欄に文字が残っても、新しい版への読み直しの止めにしない。12/3 見直し)。
+        // 記録そのものは handleQrValue で端末の送信待ち(localStorage)に入る
+        manual.defaultValue = manual.value;
         if (value) handleQrValue(value);
       });
       document.getElementById('manualQr').addEventListener('keydown', (event) => {
@@ -3034,7 +3058,7 @@
           submitLogin();
         }
       });
-      document.getElementById('loginReload').addEventListener('click', () => showLogin(''));
+      document.getElementById('loginReload').addEventListener('click', () => showLogin('', { allowPageUpdate: pageUpdate.allowed }));
       document.getElementById('loginToSettings').addEventListener('click', () => {
         document.getElementById('loginScreen').classList.add('hidden');
         showView('settingsView');
@@ -3042,7 +3066,7 @@
       document.getElementById('logoutButton').addEventListener('click', () => {
         stopCamera();
         clearSession();
-        showLogin('職員を切り替えます。');
+        showLogin('職員を切り替えます。', { allowPageUpdate: true });
       });
       document.getElementById('scanSetupQr').addEventListener('click', startSetupQrScan);
       document.getElementById('unlockSettings').addEventListener('click', unlockSettings);
@@ -3499,7 +3523,10 @@
 
     // ---- 職員ログイン ----
 
-    async function showLogin(message) {
+    // options.allowPageUpdate: 新しい版への読み直しをしてよいログイン画面か(初めに開いたとき・自分でログアウトしたときだけ true)。
+    // ログインの期限切れ・端末の断りで記録の画面の上に重なったログイン画面では読み直さない(下に打ちかけの入力が残り得るため、12/3 見直し)
+    async function showLogin(message, options) {
+      pageUpdate.allowed = Boolean(options && options.allowPageUpdate);
       document.getElementById('loginScreen').classList.remove('hidden');
       document.getElementById('loginMessage').style.color = 'var(--danger)';
       document.getElementById('loginMessage').textContent = message || '';
@@ -3519,6 +3546,140 @@
           : message;
       }
       renderLoginStaff();
+      checkPageUpdate();
+    }
+
+    // ===== 新しい版が出たら読み直す(2026-12-03) =====
+    // 本番に反映したあとも、開いたままの端末では古い画面が動き続ける(12/3、古い画面が主任・管理者を断っていた)。
+    // ログイン画面で、だれも名前を選んでいないときだけ、公開中のページを取り寄せて比べ、違えば読み直す。
+    // 記録の途中・保存の通信中は読み直さない。QR の送っていない記録は端末(localStorage)に残るので、読み直しても消えない。
+    // ケア記録・特記事項・連絡帳などは端末に控えを残さず直接送るので、通信が1つでも残っていれば読み直さない(12/3 点検)。
+    // 新しい版と認める条件に id="loginScreen"・const STORAGE = {・function checkPageUpdate( の3つを使う。どれかを消すと自動の読み直しが止まる
+    const PAGE_UPDATE_MIN_GAP_MS = 60 * 1000;          // 確かめるのは1分に1回まで
+    const PAGE_UPDATE_INTERVAL_MS = 15 * 60 * 1000;    // ログイン画面のまま置いてあるときは15分ごと(1回 約170KB)
+    const PAGE_UPDATE_FETCH_LIMIT_MS = 15 * 1000;      // 取り寄せは15秒で打ち切る(今の画面のまま使う)
+    const PAGE_UPDATE_RELOAD_GUARD_MS = 10 * 60 * 1000; // 読み直してから10分は、もう一度は読み直さない(行ったり来たりを防ぐ)
+    const PAGE_UPDATE_RELOAD_KEY = 'ds_scanner_page_reload_at';
+    const pageUpdate = { checkedAt: 0, checking: false, allowed: false };
+
+    function pageUpdateIdle() {
+      if (typeof document === 'undefined' || document.visibilityState === 'hidden') return false;
+      const screen = document.getElementById('loginScreen');
+      if (!screen || screen.classList.contains('hidden')) return false; // ログイン中(記録の画面)は読み直さない
+      if (!pageUpdate.allowed) return false; // 期限切れなどで記録の画面の上に重なったログイン画面では読み直さない
+      if (app.loginStaffId) return false; // 名前を選んで番号を入れているところ
+      const pin = document.getElementById('loginPin');
+      if (pin && pin.value) return false;
+      if (app.syncing) return false; // 記録を送っている最中
+      if (pageUpdateBusy()) return false; // 保存などの通信の最中
+      return true;
+    }
+
+    // 送受信中の通信、保存中の画面、または開いたままの入力の画面があるか(読み直すと、届く前・送る前の入力が残らないため)
+    function pageUpdateBusy() {
+      if (typeof apiFlights !== 'undefined' && apiFlights.size) return true;
+      if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+        // 入力の画面(ケア記録・特記事項・連絡帳・記録一覧・処置・予定など)は、すべて .sheet-backdrop か .nb-overlay で開き、閉じると消える。
+        // ログインの期限切れ・端末の断りでは、ログイン画面がこれらの上に重なる。ケア記録の自動保存の待ちや特記事項の下書きは
+        // 「保存中」の印を立てないので、開いている間は読み直さない(12/3 見直し)。見るだけの画面でも、開いている間は読み直さない
+        if (document.querySelector('.sheet-backdrop, .nb-overlay')) return true;
+        // 設定の画面を開いたまま(保存前の設定が残り得る)
+        if (document.querySelector('#settingsView.active')) return true;
+        // 画面のどこかに打ちかけの入力があるとき(QR を読んだ直後のバイタルの欄など、入力の画面の外に差し込まれる欄も含めて)
+        if (pageHasUnsavedInput()) return true;
+      }
+      const uis = [
+        typeof careUi !== 'undefined' ? careUi : null,
+        typeof unUi !== 'undefined' ? unUi : null,
+        typeof dsNotebookUi !== 'undefined' ? dsNotebookUi : null,
+        typeof sbUi !== 'undefined' ? sbUi : null,
+        typeof dsListUi !== 'undefined' ? dsListUi : null,
+        typeof dsFeeUi !== 'undefined' ? dsFeeUi : null
+      ];
+      return uis.some((ui) => Boolean(ui && ui.saving));
+    }
+
+    // 打ちかけ(保存した値・初めの値から変わっている)の入力欄があるか。画面ごとに数えず、ログイン画面の外の欄をすべて見る(12/3 見直し)。
+    // 保存すると defaultValue を保存した値に変える欄(バイタルなど)は、保存できれば打ちかけでなくなる。
+    // 記録ではない欄(日付・検索の絞り込み、設定の画面)は data-page-update-ignore で外す。分からない欄は打ちかけとみなす(安全側)
+    function pageHasUnsavedInput() {
+      if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return false;
+      const fields = document.querySelectorAll('input, textarea, select');
+      return Array.prototype.some.call(fields, (el) => {
+        if (el.closest && (el.closest('#loginScreen') || el.closest('[data-page-update-ignore]'))) return false;
+        const type = String(el.type || '').toLowerCase();
+        if (type === 'hidden' || type === 'button' || type === 'submit' || type === 'reset') return false;
+        if (type === 'file') return Boolean(el.files && el.files.length);
+        if (type === 'checkbox' || type === 'radio') return el.checked !== el.defaultChecked;
+        if (el.tagName === 'SELECT') {
+          return Array.prototype.some.call(el.options || [], (option) => option.selected !== option.defaultSelected)
+            && !(el.options.length && !Array.prototype.some.call(el.options, (option) => option.defaultSelected) && el.selectedIndex === 0);
+        }
+        // バイタルの欄は、保存と同じ比べ方(同じ数なら書き方や前後の空白が違っても同じ)で見る
+        if (el.dataset && el.dataset.quickVital !== undefined && typeof careSameNumber === 'function') return !careSameNumber(el.value, el.defaultValue);
+        return String(el.value || '') !== String(el.defaultValue || '');
+      });
+    }
+
+    function pageUpdateUrl() {
+      const params = new URLSearchParams(location.search);
+      params.delete('_v');
+      params.set('_v', String(Date.now()));
+      return location.pathname + '?' + params.toString();
+    }
+
+    // 取り寄せたページが、この画面と同じ版か(この画面の script・style がすべてそのまま入っているか)
+    function pageIsSameVersion(html) {
+      const text = String(html || '').replace(/\r\n?/g, '\n');
+      return PAGE_SELF_PARTS.every((part) => text.indexOf(part) !== -1);
+    }
+
+    // この画面のページらしいか(Wi-Fi のログインページなどを新しい版と取り違えないため)
+    function pageLooksLikeScanner(html) {
+      const text = String(html || '');
+      return text.indexOf('id="loginScreen"') !== -1 && text.indexOf('const STORAGE = {') !== -1 && text.indexOf('function checkPageUpdate(') !== -1;
+    }
+
+    async function checkPageUpdate() {
+      if (!PAGE_SELF_PARTS.length || pageUpdate.checking) return;
+      if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (Date.now() - pageUpdate.checkedAt < PAGE_UPDATE_MIN_GAP_MS) return;
+      if (!pageUpdateIdle()) return;
+      pageUpdate.checking = true;
+      pageUpdate.checkedAt = Date.now();
+      try {
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), PAGE_UPDATE_FETCH_LIMIT_MS) : 0;
+        let html = '';
+        try {
+          const response = await fetch(pageUpdateUrl(), { cache: 'no-store', credentials: 'omit', signal: controller ? controller.signal : undefined });
+          if (!response.ok) return;
+          html = await response.text();
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+        if (!pageLooksLikeScanner(html) || pageIsSameVersion(html)) return;
+        let last = 0;
+        try { last = Number(sessionStorage.getItem(PAGE_UPDATE_RELOAD_KEY)) || 0; } catch (error) { return; }
+        if (Date.now() - last < PAGE_UPDATE_RELOAD_GUARD_MS) return;
+        if (!pageUpdateIdle()) return; // 確かめている間に名前を選んだ・保存を始めたときはやめる
+        // 読み直した時刻を覚えられない端末では読み直さない(読み直しが続けて起こらないように、12/3 点検)
+        try { sessionStorage.setItem(PAGE_UPDATE_RELOAD_KEY, String(Date.now())); } catch (error) { return; }
+        saveQueue();
+        location.replace(pageUpdateUrl());
+      } catch (error) {
+        // 確かめられないときは、今の画面のまま使う
+      } finally {
+        pageUpdate.checking = false;
+      }
+    }
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkPageUpdate();
+      });
+      setInterval(checkPageUpdate, PAGE_UPDATE_INTERVAL_MS);
     }
 
     function renderLoginStaff() {
