@@ -1855,6 +1855,22 @@
     h3 .ds-ch-mark { font-size: 12px; }
     /* 原山さんの決定(11/17)「画面だけ」: 記録一覧・バイタルの振り返りなどを印刷しても紙には出さない */
     @media print { .ds-ch-mark { display: none !important; } }
+    /* まとめの表の「利用者」の欄では、名前の下の行に出す(名前の列が狭いので。2026-12-04 現場の要望) */
+    .ds-table tbody th .ds-ch-mark { display: table; margin: 2px 0 0; font-size: 11px; }
+
+    /* 送りを選んで記録する(2026-12-04 現場の要望「午前のみで帰る方など、複数人選択して一括入力」) */
+    .ds-pick-hint { margin: -2px 0 6px; color: #3d4f6b; font-size: 13px; }
+    .ds-pick-row { display: flex; align-items: center; }
+    .ds-pick-row .ds-row-open { flex: 1 1 auto; min-width: 0; }
+    .ds-pick-row.picked { border-left-color: var(--c, #2f5bd3); background: #f3f7ff; }
+    .ds-pick { flex: none; min-width: 6.2em; min-height: 44px; margin: 0 10px 0 0; padding: 6px 12px; border-radius: 999px; border: 1px solid #b8c7e3 !important; background: #fff !important; color: #185abc !important; font-size: 15px; font-weight: 700; box-shadow: none !important; }
+    .ds-pick[aria-pressed="true"] { border-color: #185abc !important; background: #e8f0fe !important; }
+    .ds-departure-pick { margin-top: 8px; border: 1px solid #d6e2f5; }
+    .ds-departure-pick p { flex-basis: 100%; }
+    .ds-pick-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ds-edit-tools button.primary[data-ds-pick-record] { background: #185abc; border-color: #185abc; color: #fff; font-weight: 700; }
+    .ds-edit-tools button[data-ds-pick-record]:disabled { background: #e8edf5; border-color: #d6deea; color: #6b7a90; }
+    @media print { .ds-pick, .ds-departure-pick, .ds-pick-hint { display: none !important; } }
 
     /* 利用者ごとの月の実績(1人分・1か月) */
     #dsUserMonth { z-index: 95; }
@@ -7373,7 +7389,9 @@
       other: 'その他'
     };
     // drafts: 一覧で変えて、まだ保存していない値 { 利用者ID: { 項目: 値 } }
-    const dsListUi = { host: null, tab: 'summary', events: null, eventsError: false, seq: 0, drafts: {}, filled: {}, weightOpen: {}, saving: false, status: '', statusError: false, confirmClose: false, departureTime: '' };
+    const dsListUi = { host: null, tab: 'summary', events: null, eventsError: false, seq: 0, drafts: {}, filled: {}, weightOpen: {}, saving: false, status: '', statusError: false, confirmClose: false, departureTime: '',
+      // 送りを選んで記録する(2026-12-04 現場の要望「午前のみで帰る方など、複数人選択して一括入力」)
+      pick: {}, pickTime: '', pickBusy: false };
     const dsFeeUi = { host: null, userId: '', itemId: '', quantity: 1, saving: false, monthTotal: null, monthSeq: 0, confirmCancel: '' };
 
     function dsYen(value) {
@@ -7525,6 +7543,9 @@
       dsListUi.statusError = false;
       dsListUi.confirmClose = false;
       dsListUi.departureTime = '';
+      dsListUi.pick = {};
+      dsListUi.pickTime = '';
+      dsListUi.pickBusy = false;
       const seq = ++dsListUi.seq;
       const previous = document.getElementById('dsRecordList');
       if (previous) previous.remove();
@@ -7623,6 +7644,30 @@
           if (list) list.scrollTop = 0;
           return;
         }
+        const pick = event.target.closest('[data-ds-pick]');
+        if (pick) {
+          if (dsListUi.pickBusy) return;
+          const userId = String(pick.dataset.dsPick);
+          if (dsListUi.pick[userId]) delete dsListUi.pick[userId]; else dsListUi.pick[userId] = true;
+          renderRecordList();
+          return;
+        }
+        if (event.target.closest('[data-ds-pick-half]')) {
+          if (dsListUi.pickBusy) return;
+          dsDeparturePickTargets(host).filter((entry) => entry.halfDayToday).forEach((entry) => { dsListUi.pick[String(entry.userId)] = true; });
+          renderRecordList();
+          return;
+        }
+        if (event.target.closest('[data-ds-pick-clear]')) {
+          if (dsListUi.pickBusy) return;
+          dsListUi.pick = {};
+          renderRecordList();
+          return;
+        }
+        if (event.target.closest('[data-ds-pick-record]')) {
+          dsRecordDeparturePicked();
+          return;
+        }
         if (event.target.closest('[data-ds-departure-all]')) {
           // 時刻は、職員が欄を変えたときだけその値(dsListUi.departureTime)。変えていなければ押した時刻(11/27 点検)
           dsRecordDepartureAll();
@@ -7674,6 +7719,10 @@
           dsListUi.departureTime = event.target.value;
           return;
         }
+        if (event.target.id === 'dsDeparturePickTime') {
+          dsListUi.pickTime = event.target.value;
+          return;
+        }
         const input = event.target.closest('input[data-ds-vital]');
         if (!input) return;
         dsSetDraft(input.dataset.dsUser, input.dataset.dsVital, input.value.trim());
@@ -7684,6 +7733,10 @@
       overlay.addEventListener('change', (event) => {
         if (event.target.id === 'dsDepartureAllTime') {
           dsListUi.departureTime = event.target.value;
+          return;
+        }
+        if (event.target.id === 'dsDeparturePickTime') {
+          dsListUi.pickTime = event.target.value;
           return;
         }
         const select = event.target.closest('select[data-ds-edit]');
@@ -7784,23 +7837,173 @@
       }
       const targets = dsDepartureAllTargets(dsListEntries(host).filter((entry) => !entry.cancelled));
       if (!targets.length) return;
-      // 1人ずつ、実際に入る送迎を添える(サーバー・現場画面の scannerRecordManyManual と同じ決まり)
-      const transportNote = (entry) => {
-        if (dsIsCareHouse(entry.user)) return '（ケアハウス・送迎なし）';
-        if (entry.care.departureTransport === 'family') return '（送りは家族送迎のまま）';
-        return entry.care.arrivalTransport === 'family' ? '（施設送迎で入ります）　※来所は家族送迎' : '';
-      };
-      const family = targets.filter((entry) => !dsIsCareHouse(entry.user) && entry.care.departureTransport !== 'family' && entry.care.arrivalTransport === 'family');
-      const names = targets.map((entry) => `・${entry.user.displayName}様${transportNote(entry)}`).join('\n');
-      const note = family.length
-        ? `\n\n※の方は来所が家族送迎でした。送りも家族送迎のときは、記録したあと、この一覧で「家族送迎」を押して保存してください。`
-        : `\n\n家族送迎の方は、記録したあと、この一覧で「家族送迎」を押して保存してください。`;
-      if (!window.confirm(`次の${targets.length}名の送りを ${time} で記録します。送迎は、書いていない方は「施設送迎」で入ります。よろしいですか？\n\n${names}${note}\n\n間違えた方は、あとでその方のケア記録から取り消せます。`)) return;
+      if (!window.confirm(dsDepartureConfirmText(targets, time))) return;
       const count = host.recordDepartureAll(targets.map((entry) => entry.userId), time);
       dsListUi.status = count
         ? `${count}名の送りを ${time} で記録しました。家族送迎の方は「家族送迎」を押して「変更を保存」を押してください。`
         : '記録する方がいませんでした（ほかの端末で記録済みの可能性があります）。';
       dsListUi.statusError = !count;
+    }
+
+    // 送りをまとめて記録するときの確かめの文。1人ずつ、実際に入る送迎を添える
+    // (サーバー・現場画面の scannerRecordManyManual・管理画面の dsRecordDeparturePicked と同じ決まり)
+    function dsDepartureTransportNote(entry) {
+      if (dsIsCareHouse(entry.user)) return '（ケアハウス・送迎なし）';
+      if (entry.care.departureTransport === 'family') return '（送りは家族送迎のまま）';
+      return entry.care.arrivalTransport === 'family' ? '（施設送迎で入ります）　※来所は家族送迎' : '';
+    }
+
+    function dsDepartureConfirmText(targets, time) {
+      const family = targets.filter((entry) => !dsIsCareHouse(entry.user) && entry.care.departureTransport !== 'family' && entry.care.arrivalTransport === 'family');
+      const names = targets.map((entry) => `・${entry.user.displayName}様${dsDepartureTransportNote(entry)}`).join('\n');
+      const note = family.length
+        ? `\n\n※の方は来所が家族送迎でした。送りも家族送迎のときは、記録したあと、この一覧で「家族送迎」を押して保存してください。`
+        : `\n\n家族送迎の方は、記録したあと、この一覧で「家族送迎」を押して保存してください。`;
+      return `次の${targets.length}名の送りを ${time} で記録します。送迎は、書いていない方は「施設送迎」で入ります。よろしいですか？\n\n${names}${note}\n\n間違えた方は、あとでその方のケア記録から取り消せます。`;
+    }
+
+    // ===== 送りを選んで記録する(2026-12-04 現場の要望「送りの方で午前のみで帰る方など、複数人選択して一括入力」) =====
+    // 記録一覧の「送り」の「まだ送りの記録がない方」で「選ぶ」を押した方を、選んだ時刻でまとめて記録する。
+    // 現場の画面(今日): 送信待ちの列に入れる(host.recordDepartureAll。QR・名前から記録と同じ)。
+    // 管理画面: 記録する直前にその日の記録を読み直し(host.refreshDay)、送り済みになった方を外してから、
+    // 1人ずつ順にケア記録の送りの時刻を保存する(host.save。ケア記録で送りの時刻を入れたときと同じ。サーバーは変えていない)。
+    // 選べるのは来所済み・当日キャンセルでない・まだ送りの記録がない方だけ(午前のみの方も選べる)。先の日には出さない。
+    function dsDeparturePickAvailable(host) {
+      if (!host || host.viewOnly) return false;
+      if (host.businessDate() > dsTodayJst()) return false;
+      return Boolean(host.recordDepartureAll || (host.save && host.applySaved));
+    }
+
+    function dsDeparturePickable(entry) {
+      return !entry.cancelled && entry.arrived && !entry.services.departure.done;
+    }
+
+    function dsDeparturePickTargets(host) {
+      return dsListEntries(host).filter(dsDeparturePickable);
+    }
+
+    // 時刻の欄に出す値: 職員が変えた時刻。変えていなければ、今日は今の時刻、前の日は空(選んでもらう)
+    function dsDeparturePickTimeValue(host) {
+      if (dsListUi.pickTime) return dsListUi.pickTime;
+      return host.businessDate() === dsTodayJst() ? dsNowTime() : '';
+    }
+
+    async function dsRecordDeparturePicked() {
+      const host = dsListUi.host;
+      if (!dsDeparturePickAvailable(host) || dsListUi.pickBusy) return;
+      let targets = dsDeparturePickTargets(host).filter((entry) => dsListUi.pick[String(entry.userId)]);
+      if (!targets.length) {
+        dsListUi.status = '送りを記録する方の「選ぶ」を押してください。';
+        dsListUi.statusError = true;
+        renderRecordListFooter();
+        return;
+      }
+      // 時刻: 職員が欄で変えたときはその値、変えていなければ押した時刻(今日だけ。前の日は選んでもらう)
+      const isToday = host.businessDate() === dsTodayJst();
+      const time = careToHalfWidth(String(dsListUi.pickTime || (isToday ? dsNowTime() : ''))).trim();
+      if (!/^\d{2}:\d{2}$/.test(time)) {
+        dsListUi.status = '送りの時刻を選んでください。';
+        dsListUi.statusError = true;
+        renderRecordListFooter();
+        return;
+      }
+      const seq = dsListUi.seq;
+      if (host.recordDepartureAll) {
+        if (!window.confirm(dsDepartureConfirmText(targets, time))) return;
+        // 現場の画面: 送信待ちの列に入れる(電波がなくても記録できる)
+        const count = host.recordDepartureAll(targets.map((entry) => entry.userId), time);
+        targets.forEach((entry) => { delete dsListUi.pick[String(entry.userId)]; });
+        // 次に記録するときは、また押した時の時刻から(前に直した時刻を残さない。12/4 点検)
+        dsListUi.pickTime = '';
+        dsListUi.status = count
+          ? `${count}名の送りを ${time} で記録しました。家族送迎の方は「家族送迎」を押して「変更を保存」を押してください。`
+          : '記録する方がいませんでした（ほかの端末で記録済みの可能性があります）。';
+        dsListUi.statusError = !count;
+        renderRecordList();
+        return;
+      }
+      // 管理画面: 記録する直前に、その日の記録を読み直す(12/4 点検)。
+      // 管理画面の一覧は開いた時・日付を変えた時・「更新」の時しか読み直さないので、現場がすでに送りを記録した方が
+      // 「まだ」に見えていることがある。そのまま送ると送りの時刻を上書きし、手元で送迎が空に見えると施設送迎を送ってしまう(送迎減算にかかわる)。
+      const businessDate = host.businessDate();
+      let skipped = [];
+      if (host.refreshDay) {
+        dsListUi.pickBusy = true;
+        dsListUi.status = '最新の記録を確かめています…';
+        dsListUi.statusError = false;
+        renderRecordList();
+        try {
+          // 返事が来ないときも「確かめています…」のままにしない(保存と同じ55秒の上限。止めたあとに届いた返事は使わない)
+          await careWithLimit(Promise.resolve().then(() => host.refreshDay()));
+        } catch (error) {
+          dsListUi.pickBusy = false;
+          if (seq !== dsListUi.seq) return;
+          dsListUi.status = `最新の記録を読み込めなかったため、記録していません。電波を確かめて、もう一度押してください。${friendlyError(error)}`;
+          dsListUi.statusError = true;
+          renderRecordList();
+          return;
+        }
+        dsListUi.pickBusy = false;
+        if (seq !== dsListUi.seq || businessDate !== host.businessDate()) return;
+        const fresh = dsDeparturePickTargets(host);
+        skipped = targets.filter((entry) => !fresh.some((item) => String(item.userId) === String(entry.userId)));
+        skipped.forEach((entry) => { delete dsListUi.pick[String(entry.userId)]; });
+        targets = fresh.filter((entry) => dsListUi.pick[String(entry.userId)]);
+      }
+      const skippedNote = skipped.length
+        ? `次の方は、ほかの端末で送りがすでに記録されていた（または来所・キャンセルが変わっていた）ので外しました：${skipped.map((entry) => `${entry.user.displayName}様`).join('、')}。`
+        : '';
+      if (!targets.length) {
+        dsListUi.status = skippedNote || '記録する方がいませんでした。';
+        dsListUi.statusError = Boolean(skipped.length);
+        renderRecordList();
+        return;
+      }
+      if (!window.confirm((skippedNote ? `${skippedNote}\n\n` : '') + dsDepartureConfirmText(targets, time))) {
+        // 「確かめています…」を残さない(外した方がいれば、それだけ伝える)
+        dsListUi.status = skippedNote;
+        dsListUi.statusError = Boolean(skippedNote);
+        renderRecordList();
+        return;
+      }
+      // 1人ずつ順に保存する。送れなかった方は選んだまま残す
+      dsListUi.pickBusy = true;
+      const failed = [];
+      let saved = 0;
+      for (let index = 0; index < targets.length; index++) {
+        const entry = targets[index];
+        if (seq === dsListUi.seq) {
+          dsListUi.status = `送りを記録しています…（${targets.length}名中${index + 1}名目）`;
+          dsListUi.statusError = false;
+          renderRecordList();
+        }
+        const patch = { businessDate, userId: entry.userId, departureTime: time };
+        // 送迎: まだ入っていなければ施設送迎(QRの送りと同じ)。入っていればそのまま。ケアハウスの方は入れない
+        if (!dsIsCareHouse(entry.user) && !entry.care.departureTransport) patch.departureTransport = 'facility';
+        try {
+          // 返事が来ないときも「記録しています…」のままにしない(12/2 の保存が終わらない件と同じ上限)。
+          // 上限で止めた保存があとで届いていても、同じ時刻で送り直すだけなので二重にはならない(記録済みなら時刻を同じ値に直すだけ)
+          const result = await careWithLimit(Promise.resolve().then(() => host.save(patch)));
+          if (businessDate === host.businessDate()) host.applySaved(entry.userId, result || {});
+          delete dsListUi.pick[String(entry.userId)];
+          saved++;
+        } catch (error) {
+          failed.push({ entry, message: friendlyError(error) });
+        }
+      }
+      dsListUi.pickBusy = false;
+      if (seq !== dsListUi.seq) return;
+      if (failed.length) {
+        // 記録できなかった方は同じ時刻で送り直せるよう、時刻は残す
+        dsListUi.status = `${skippedNote}${saved}名の送りを ${time} で記録しました。次の方は記録できませんでした（選んだままにしています。時刻もそのままです）：${failed.map((item) => `${item.entry.user.displayName}様`).join('、')}。${failed[0].message}`;
+        dsListUi.statusError = true;
+      } else {
+        // 次に記録するときは、また押した時の時刻から(前に直した時刻を残さない。12/4 点検)
+        dsListUi.pickTime = '';
+        dsListUi.status = `${skippedNote}${saved}名の送りを ${time} で記録しました。家族送迎の方は「家族送迎」を押して「変更を保存」を押してください。`;
+        dsListUi.statusError = Boolean(skipped.length);
+      }
+      renderRecordList();
     }
 
     function dsFillBlanks(value) {
@@ -7842,6 +8045,13 @@
 
     function requestCloseRecordList() {
       if (dsListUi.saving) return;
+      // 送りを選んで記録している途中は閉じない(閉じると、記録できなかった方の名前が出なくなる。12/4 点検)
+      if (dsListUi.pickBusy) {
+        dsListUi.status = '送りを記録しています。終わるまでお待ちください。';
+        dsListUi.statusError = false;
+        renderRecordListFooter();
+        return;
+      }
       if (dsDraftCount()) {
         dsListUi.confirmClose = true;
         renderRecordListFooter();
@@ -7853,7 +8063,7 @@
     // スマホ・ブラウザの「戻る」。保存していない変更があれば閉じずに確認を出す
     function recordListBack() {
       if (!document.getElementById('dsRecordList')) return;
-      if (dsListUi.saving || dsDraftCount()) {
+      if (dsListUi.saving || dsListUi.pickBusy || dsDraftCount()) {
         GinNav.push('dsRecordList', recordListBack);
         requestCloseRecordList();
         return;
@@ -8037,7 +8247,7 @@
           <div class="ds-table-wrap"><table class="ds-table">
             <colgroup><col class="name">${DS_SERVICES.map(() => '<col>').join('')}<col class="fee"></colgroup>
             <thead><tr><th scope="col">利用者</th>${DS_SERVICES.map((key) => `<th scope="col" style="--c:${DS_SERVICE_COLORS[key]}">${DS_SERVICE_LABELS[key]}</th>`).join('')}<th scope="col" style="--c:${DS_FEE_COLOR}">実費</th></tr></thead>
-            <tbody>${entries.map((entry) => `<tr class="${entry.cancelled ? 'is-cancelled' : ''}"><th scope="row">${nameHtml(entry)}${entry.halfDay ? '<small>午前のみ</small>' : ''}</th>${entry.cancelled
+            <tbody>${entries.map((entry) => `<tr class="${entry.cancelled ? 'is-cancelled' : ''}"><th scope="row">${nameHtml(entry)}${dsCareHouseMark(entry.user)}${entry.halfDay ? '<small>午前のみ</small>' : ''}</th>${entry.cancelled
               ? `<td colspan="${DS_SERVICES.length}" class="ds-cell refused">当日キャンセル${entry.cancelReason ? `（${escapeHtml(entry.cancelReason)}）` : ''}</td>`
               : DS_SERVICES.map((key) => dsSummaryCell(entry, key)).join('')}${dsFeeCellHtml(entry.fees)}</tr>`).join('')}</tbody>
           </table></div>
@@ -8090,6 +8300,31 @@
       // 送り: 来所した方のうち、まだ送りの記録がない方を、選んだ時刻・施設送迎で一度に記録する(現場の画面の今日だけ。2026-11-27)
       const departureAll = key === 'departure' && dsListUi.host && dsListUi.host.recordDepartureAll ? dsDepartureAllTargets(active) : [];
       // 欄には、職員が変えた時刻か、今の時刻を出す(変えていなければ、押したときの時刻で記録する)
+      // 送りを選んで記録する(2026-12-04)。「まだ送りの記録がない方」の来所済みの方に「選ぶ」を出す
+      const pickOn = key === 'departure' && dsDeparturePickAvailable(host);
+      const pickable = pickOn ? waiting.filter(dsDeparturePickable) : [];
+      if (pickOn) {
+        Object.keys(dsListUi.pick).forEach((userId) => {
+          if (!pickable.some((entry) => String(entry.userId) === userId)) delete dsListUi.pick[userId];
+        });
+      }
+      const pickedCount = pickable.filter((entry) => dsListUi.pick[String(entry.userId)]).length;
+      const pickHalf = pickable.filter((entry) => entry.halfDayToday && !dsListUi.pick[String(entry.userId)]);
+      const waitingText = (entry) => {
+        const base = canOpen ? '未記録 ・ 押すとケア記録から手入力できます' : '未記録';
+        return key === 'departure' && entry.halfDayToday ? `午前のみ ・ ${base}` : base;
+      };
+      const waitingRow = (entry) => {
+        if (!pickable.includes(entry)) return mutedRow(entry, waitingText(entry));
+        const on = Boolean(dsListUi.pick[String(entry.userId)]);
+        return `<div class="ds-row muted ds-pick-row${on ? ' picked' : ''}" style="--c:${DS_SERVICE_COLORS[key]}">${open(entry, `${avatarHtml(entry.user)}<span class="ds-person"><strong>${escapeHtml(entry.user.displayName)}${dsCareHouseMark(entry.user)}</strong><small>${waitingText(entry)}</small></span>`)}<button type="button" class="ds-pick" data-ds-pick="${escapeHtml(entry.userId)}" aria-pressed="${on}" aria-label="${escapeHtml(entry.user.displayName)}様を送りの記録に選ぶ"${dsListUi.pickBusy ? ' disabled' : ''}>${on ? '✓ 選択中' : '選ぶ'}</button></div>`;
+      };
+      const pickTool = pickable.length ? `<div class="ds-edit-tools ds-departure-pick" role="group" aria-label="選んだ方の送りを記録する">
+          <p>上で「選ぶ」を押した方の送りを、まとめて記録します（午前のみで帰る方など）。${pickable.length < waiting.length ? '来所の記録がまだない方は選べません。' : ''}送迎は「施設送迎」で入ります（送りで家族送迎を選んでいた方は家族送迎のまま、ケアハウスの方は送迎なし）。</p>
+          ${pickHalf.length || pickedCount ? `<div class="ds-pick-actions">${pickHalf.length ? `<button type="button" data-ds-pick-half${dsListUi.pickBusy ? ' disabled' : ''}>午前のみの方（${pickHalf.length}名）を選ぶ</button>` : ''}${pickedCount ? `<button type="button" data-ds-pick-clear${dsListUi.pickBusy ? ' disabled' : ''}>選ぶのをやめる</button>` : ''}</div>` : ''}
+          <label class="ds-departure-time"><span>送りの時刻</span><input type="time" id="dsDeparturePickTime" value="${escapeHtml(dsDeparturePickTimeValue(host))}" aria-label="${host.businessDate() === dsTodayJst() ? '送りの時刻（変えなければ押したときの時刻）' : '送りの時刻'}"></label>
+          <button type="button" class="primary" data-ds-pick-record${!pickedCount || dsListUi.pickBusy ? ' disabled' : ''}>${dsListUi.pickBusy ? '記録しています…' : (pickedCount ? `選んだ${pickedCount}名の送りを記録する` : '記録する方を「選ぶ」で選んでください')}</button>
+        </div>` : '';
       const departureAllTool = departureAll.length ? `<div class="ds-edit-tools ds-meal-all ds-departure-all"><p>来所した方で、まだ送りの記録がない方が${departureAll.length}名います（午前のみの方は入りません）。時刻を変えなければ、押したときの時刻で記録します。送迎は「施設送迎」で入ります（送りで家族送迎を選んでいた方は家族送迎のまま、ケアハウスの方は送迎なし）。</p><label class="ds-departure-time"><span>送りの時刻</span><input type="time" id="dsDepartureAllTime" value="${escapeHtml(dsListUi.departureTime || dsNowTime())}" aria-label="送りの時刻（変えなければ押したときの時刻）"></label><button type="button" data-ds-departure-all>来所した${departureAll.length}名の送りを記録する</button></div>` : '';
       body.innerHTML = `
         <div class="ds-counts single" style="--c:${DS_SERVICE_COLORS[key]}"><span><b>${done.length}</b>名 記録済み</span>${waiting.length ? `<span class="wait"><b>${waiting.length}</b>名 まだ</span>` : ''}${refused.length ? `<span class="wait"><b>${refused.length}</b>名 入浴拒否</span>` : ''}</div>
@@ -8101,7 +8336,7 @@
         <div class="list ds-rows">${done.map(row).join('') || '<p class="ds-empty">まだ記録はありません。</p>'}</div>
         ${refused.length ? `<h2 class="ds-heading">入浴しなかった方</h2><div class="list ds-rows">${refused.map((entry) => mutedRow(entry, '入浴拒否')).join('')}</div>` : ''}
         ${bathNone.length ? `<h2 class="ds-heading">今日は入浴の予定がない方</h2><div class="list ds-rows">${bathNone.map((entry) => mutedRow(entry, '入浴なし（予定なし）')).join('')}</div>` : ''}
-        ${waiting.length ? `<h2 class="ds-heading">まだ${DS_SERVICE_LABELS[key]}の記録がない方（予定・来所あり）</h2><div class="list ds-rows">${waiting.map((entry) => mutedRow(entry, canOpen ? '未記録 ・ 押すとケア記録から手入力できます' : '未記録')).join('')}</div>` : ''}`;
+        ${waiting.length ? `<h2 class="ds-heading">まだ${DS_SERVICE_LABELS[key]}の記録がない方（予定・来所あり）</h2>${pickable.length ? '<p class="ds-pick-hint">帰った方の「選ぶ」を押すと、下でまとめて送りを記録できます。</p>' : ''}<div class="list ds-rows">${waiting.map(waitingRow).join('')}</div>${pickTool}` : ''}`;
     }
 
     // バイタルの入力欄(一覧用)。値は下書きがあれば下書き
