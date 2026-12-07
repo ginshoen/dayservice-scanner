@@ -2188,6 +2188,46 @@
     .care-treat-new .care-choice-label { margin-top: 0; }
     .care-treat-new .care-treat-add { margin-bottom: 0; border-style: solid; }
     .care-treat-now { min-height: 44px; padding: 4px 12px; border: 1px solid var(--line, #e0e3e7); border-radius: 10px; background: #fff; font: inherit; font-size: 14px; }
+    /* バイタルの再測定(2026-12-07 現場の要望「2回3回とバイタルが記録できるように」)。1回目はバイタルの欄、2回目からはここ */
+    .care-recheck { margin-top: 10px; display: grid; gap: 8px; }
+    .care-recheck-list { display: grid; gap: 8px; }
+    .care-recheck-list:empty { display: none; }
+    .care-recheck-row { padding: 10px 12px; border: 1px solid #fecdd3; border-radius: 12px; background: #fff5f6; }
+    .care-recheck-time { font-size: 16px; font-weight: 700; color: #9f1239; }
+    .care-recheck-values { margin: 6px 0 0; font-size: 15px; line-height: 1.6; color: #1c2b45; overflow-wrap: anywhere; }
+    .care-recheck-reason { margin: 2px 0 0; font-size: 13px; color: #6b5d70; overflow-wrap: anywhere; }
+    .care-recheck-first { margin: 0; padding: 8px 10px; border-radius: 10px; background: #f8fafc; font-size: 14px; line-height: 1.6; color: #3d4f6b; overflow-wrap: anywhere; }
+    .care-recheck-first b { margin-right: 4px; color: #9f1239; }
+    .care-recheck-open { width: 100%; min-height: 48px; border: 1px dashed #fb7185; border-radius: 12px; background: #fff1f2; color: #9f1239; font: inherit; font-size: 15px; font-weight: 700; }
+    .care-recheck-open:disabled { opacity: .5; }
+    .care-recheck-new { padding: 10px 12px; border: 1px dashed #fb7185; border-radius: 12px; background: #fff7f8; display: grid; gap: 8px; }
+    .care-recheck-new .care-choice-label { margin: 0; }
+    .care-recheck-new .care-hint { margin: 0; }
+    .care-recheck-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+    .care-recheck-reasons button { min-height: 44px; padding: 4px 14px; border: 1px solid #e2c6cf; border-radius: 999px; background: #fff; color: #3d4f6b; font: inherit; font-size: 14px; }
+    .care-recheck-reasons button[aria-pressed="true"] { border-color: #be123c; background: #be123c; color: #fff; font-weight: 700; }
+    .care-recheck-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .care-recheck-save { flex: 1 1 14em; min-height: 50px; border: 0; border-radius: 12px; background: #be123c; color: #fff; font: inherit; font-size: 16px; font-weight: 700; }
+    .care-recheck-save:disabled { opacity: .5; }
+    .care-recheck-cancel { flex: 0 0 auto; min-height: 50px; padding: 0 16px; border: 1px solid var(--line, #e0e3e7); border-radius: 12px; background: #fff; color: #3d4f6b; font: inherit; font-size: 15px; }
+    .care-recheck-status { margin: 0; font-size: 14px; color: #0f766e; }
+    .care-recheck-status:empty { display: none; }
+    .care-recheck-status.error { color: #b42318; font-weight: 700; }
+    .ds-recheck-note { display: block; color: #9f1239 !important; }
+    .care-tag.recheck, .um-tag.recheck { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+    .ds-recheck-first-open { width: 100%; min-height: 44px; margin-top: 8px; border: 1px solid var(--line, #e0e3e7); border-radius: 10px; background: #fff; color: #3d4f6b; font: inherit; font-size: 14px; }
+    .ds-recheck-first-fields { margin-top: 8px; }
+    /* 1回目の入っている欄は見るだけ(2026-12-07 原山さんの決め: 空いている欄と体重だけ足せる) */
+    .ds-quick-fill-only { border: 1px dashed #c4cbd4; border-radius: 12px; padding: 10px; background: #fafbfc; }
+    .ds-vin-locked input { background: #eef1f4; color: #5f6b7a; border-style: dashed; }
+    .ds-quick-recheck > .ds-quick-label { margin-bottom: 8px; }
+    .vh-table tr.vh-recheck th, .vh-table tr.vh-recheck td { background: #fff7f8; font-size: 13px; }
+    .vh-table tr.vh-recheck th small { font-weight: 600; color: #9f1239; }
+    .vh-table th .vh-time { display: block; font-weight: 400; color: #64748b; font-size: 11px; }
+    .nb-table tr.nb-multi td { white-space: pre-line; }
+    @media print {
+      .care-recheck-new, .care-recheck-open, .ds-recheck-first-open { display: none !important; }
+    }
     /* @@DS_EXTRA_CSS END@@ */
 
     .hidden { display: none !important; }
@@ -4328,6 +4368,21 @@
         return;
       }
       app.lastScan = { value: rawValue, at: now };
+      // 2026-12-07 スキャンの再測定の欄に、まだ記録していない値があるときは、次のQRを読まずに止めて知らせる(打った値を黙って消さない)
+      const recheckPanel = document.getElementById('resultPanel');
+      const recheckLeft = recheckPanel && typeof careRecheckPending === 'function' ? careRecheckPending(recheckPanel) : '';
+      if (recheckLeft) {
+        beep('warning');
+        freezeScanFeedback('warning', '再測定がまだ記録されていません', '前の方の欄を確かめてから、読み直してください');
+        const recheckStatus = recheckPanel.querySelector('[data-recheck-box] .care-recheck-status');
+        if (recheckStatus) {
+          recheckStatus.textContent = recheckLeft;
+          recheckStatus.classList.add('error');
+        }
+        const recheckSave = recheckPanel.querySelector('[data-recheck-save]');
+        if (recheckSave && recheckSave.scrollIntoView) recheckSave.scrollIntoView({ block: 'center' });
+        return;
+      }
       if (!app.users.length) {
         await refreshState();
         if (!app.users.length) {
@@ -4377,8 +4432,11 @@
         const arrived = isLocallyRecorded(`${todayStr()}:${user.userId}:arrival`) || careHas(care.arrivalTime);
         beep(user.alertLevel === 'critical' ? 'warning' : 'success');
         freezeScanFeedback('success', user.displayName, 'バイタルを入力してください');
+        // 2026-12-07 1回目が入っている方は再測定の欄を出す(1回目は書き換えない)
+        const firstTaken = typeof careFirstVitalTaken === 'function' && careFirstVitalTaken(care);
         showUserResult(user.alertLevel === 'critical' || !arrived ? 'warning' : 'success', user.displayName,
-          arrived ? '測ったバイタルを入れて「バイタルを保存」を押してください。' : 'まだ来所の記録がありません。バイタルは入れられます（来所は「来所」で読んでください）。', user);
+          firstTaken ? '1回目は入っています。測り直した値を「再測定」に入れてください。'
+            : (arrived ? '測ったバイタルを入れて「バイタルを保存」を押してください。' : 'まだ来所の記録がありません。バイタルは入れられます（来所は「来所」で読んでください）。'), user);
         showScanQuickInput(user.userId, 'vital');
         addRecent({ label: user.displayName, status: '入力', serviceType: 'vital' });
         return;
@@ -5741,6 +5799,11 @@
     const CARE_TREATMENT_NOTE_MAX = 200;
     // 処置を1回ごとに(時刻・内容・写真3枚まで。2026-11-19 原山さん)。サーバーは treatments / saveTreatment / deleteTreatment / addTreatmentPhoto / removeTreatmentPhoto / treatmentPhoto
     const CARE_TREATMENT_PHOTO_MAX = 3;
+    // バイタルの再測定(2026-12-07)。サーバー(Code.gs の VITAL_RECHECK_*)と同じ。1日5回まで＝1回目＋再測定4回。体重は対象外
+    const CARE_RECHECK_FIELDS = ['temperature', 'bpHigh', 'bpLow', 'pulse', 'spo2'];
+    const CARE_RECHECK_MAX = 4;
+    const CARE_RECHECK_REASONS = ['高かった', '低かった', '入浴前の確認', 'その他'];
+    const CARE_RECHECK_NOTE_MAX = 100;
     const CARE_RECREATION_CHOICES = [['joined', '参加'], ['absent', '不参加']];
     // 服薬(2026-11-17 現場の要望「入浴と同じ形で、飲んだ・飲まないだけ」)
     const CARE_MEDICATION_CHOICES = [['taken', '飲んだ'], ['missed', '飲まなかった']];
@@ -5813,7 +5876,7 @@
       if (!container || start === -1) return false;
       for (let i = start + 1; i < CARE_VITAL_ORDER.length; i++) {
         const next = container.querySelector(`input[${attr}="${CARE_VITAL_ORDER[i]}"]`);
-        if (next && !next.disabled) {
+        if (next && !next.disabled && !next.readOnly) {
           next.focus();
           try { next.select(); } catch (error) { /* 選べない欄は無視 */ }
           return true;
@@ -5871,6 +5934,21 @@
       return texts;
     }
 
+    // その日の再測定(2回目から。時刻の順、round=何回目)。サーバーがケア記録に recheckList として添える
+    function careRechecks(care) {
+      return Array.isArray(care && care.recheckList) ? care.recheckList : [];
+    }
+
+    // 1回目のバイタル(体温・血圧・脈拍・SpO2 のどれか)が入っているか。再測定は1回目があるときだけ記録できる
+    function careFirstVitalTaken(care) {
+      return CARE_RECHECK_FIELDS.some((field) => careHas((care || {})[field]));
+    }
+
+    // 「高かった・安静にしてから」
+    function careRecheckReasonText(item) {
+      return [item && item.reason, item && item.note].filter((text) => careHas(text)).join('・');
+    }
+
     function careHas(value) {
       return value !== undefined && value !== null && String(value).trim() !== '';
     }
@@ -5901,7 +5979,7 @@
     function careAutoPointInput(event) {
       const input = event.target;
       if (!input || input.tagName !== 'INPUT' || event.isComposing) return;
-      const field = input.dataset.care || input.dataset.quickVital || input.dataset.dsVital;
+      const field = input.dataset.care || input.dataset.quickVital || input.dataset.dsVital || input.dataset.recheckVital;
       if (field !== 'temperature' && field !== 'weight') return;
       const half = careToHalfWidth(input.value);
       const next = careAutoPoint(field, half);
@@ -6105,6 +6183,8 @@
       if (c.departureTransport === 'family') parts.push(['family', '送りは家族送迎']);
       if (careHas(c.lunchTime)) parts.push(['meal', `昼食 ${careTimeText(c.lunchTime)}`]);
       careVitalTexts(c).forEach((text) => parts.push(['vital', text]));
+      // 再測定は1つの札にまとめ、狭い画面では札の中で折り返す(recheck)
+      careRechecks(c).forEach((item) => parts.push(['vital recheck', `再測定 ${item.time} ${careVitalTexts(item).join(' ')}`]));
       careMealTexts(c).forEach((text) => parts.push(['meal', text]));
       if (careHas(c.snackAmount)) parts.push(['snack', `おやつ ${careAmountText(c.snackAmount)}`]);
       if (careHas(c.fluidMl)) parts.push(['fluid', `水分 ${c.fluidMl}ml`]);
@@ -6278,6 +6358,7 @@
               ${careWeightNeeded(user, host.care(user.userId)) ? careWeightFieldHtml(user, v.weight) : '<div class="care-weight-slot"><button type="button" class="care-weight-add" data-care-weight-add>＋ 体重を入れる</button></div>'}
             </div>
             <div class="care-grid two care-time-row">${careItemTimeField('vitalTime', '測った時刻', v.vitalTime)}</div>
+            ${host.call ? careRecheckBoxHtml(host.care(user.userId), host.businessDate(), {}) : ''}
             ${host.call ? '<button type="button" class="ds-vhist-open" data-care-vhist>過去2週間の記録を見る</button>' : ''}
           </fieldset>
           <fieldset class="care-group"><legend>昼食・おやつ（摂取量）</legend>
@@ -6458,6 +6539,18 @@
       bindCareToilet(form);
       bindCareMed(form);
       bindCareTreatments(form);
+      bindCareRecheck(form, {
+        host: careUi.host,
+        userId: careUi.userId,
+        businessDate: careUi.businessDate || careUi.host.businessDate(),
+        care: () => careUi.host.care(careUi.userId) || {},
+        // 1回目の欄に打った値を先に送る(打っている途中の欄も含めて)
+        beforeSend: async () => {
+          if (!careUi.timer && !careIsDirty()) return true;
+          const ok = await careFlush();
+          return Boolean(ok) && !careIsDirty();
+        }
+      });
       // 「＋ 体重を入れる」: 体重測定が「測る」でない方も、測った日は体重を入れられる
       const weightAdd = form.querySelector('[data-care-weight-add]');
       if (weightAdd) weightAdd.addEventListener('click', () => {
@@ -6755,6 +6848,295 @@
       });
     }
 
+    // ---- バイタルの再測定(2026-12-07 現場の要望「2回3回とバイタルが記録できるように。再測定したという結果が残るように」) ----
+    // 1回目はケア記録の体温などの欄(今までどおり直せる)。測り直した値は1回ずつ別に送り(saveVitalRecheck)、1回目は書き換えない。
+    // 取り消し(deleteVitalRecheck)は行を残して取り消しの印。どちらもサーバーが返したその方のケア記録(再測定の一覧つき)で画面を直す。
+    // ケア記録の画面と、スキャンの「バイタル」(1回目が入っている方)で同じ部品を使う。
+    const careRecheckUi = { busy: false, pendingAdd: null };
+
+    // 「この値で再測定を記録する」の番号。送れなかったとき(返事が来なかったときも)は、同じ中身で押し直す間だけ同じ番号を送る(サーバーが2行にしない)。
+    // 中身(sig: 時刻・値・理由・一言)を変えたときや「やめる」を押したときは新しい番号にする。
+    // 返事が来ないのに保存されていたとき、次の別の再測定に古い番号を使って「記録しました」とだけ出る(新しい値が残らない)のを防ぐ
+    function careRecheckAddKey(userId, businessDate, sig) {
+      const pending = careRecheckUi.pendingAdd;
+      if (pending && pending.userId === userId && pending.businessDate === businessDate && pending.sig === sig) return pending.key;
+      let key = '';
+      try {
+        const bytes = new Uint8Array(12);
+        window.crypto.getRandomValues(bytes);
+        key = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+      } catch (error) {
+        key = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+      }
+      careRecheckUi.pendingAdd = { userId, businessDate, sig, key };
+      return key;
+    }
+
+    function careRecheckRowHtml(item, canEdit) {
+      const reason = careRecheckReasonText(item);
+      return `<div class="care-recheck-row" data-recheck-id="${escapeHtml(item.recheckId)}">
+        <div class="care-toilet-top">
+          <span class="care-toilet-kind">${escapeHtml(String(item.round || ''))}回目</span>
+          <span class="care-recheck-time">${escapeHtml(item.time || '')}</span>
+          ${canEdit ? '<button type="button" class="care-toilet-del" data-recheck-del aria-label="この再測定を取り消す">取り消す</button>' : '<span></span>'}
+        </div>
+        <p class="care-recheck-values">${escapeHtml(careVitalTexts(item).join('　'))}</p>
+        ${reason ? `<p class="care-recheck-reason">理由：${escapeHtml(reason)}</p>` : ''}
+      </div>`;
+    }
+
+    // 再測定の部品。opts.open: 新しい欄をはじめから開く(スキャン) / opts.first: 1回目の要約を上に出す(スキャン)
+    function careRecheckBoxHtml(care, businessDate, opts) {
+      const o = opts || {};
+      const input = (field, label, mode) => `<span class="ds-vin"><input data-recheck-vital="${field}" inputmode="${mode}" autocomplete="off" value="" placeholder="${label}" aria-label="再測定の${label}（${CARE_VITAL_UNITS[field]}）"><em>${CARE_VITAL_UNITS[field]}</em></span>`;
+      const firstTime = careItemTimes((care || {}).itemTimes)['バイタル'] || '';
+      const firstTexts = careVitalTexts(care || {});
+      return `<div class="care-recheck" data-recheck-box>
+        ${o.first ? `<p class="care-recheck-first"><b>1回目</b>${firstTime ? ` ${escapeHtml(firstTime)}` : ''}　${escapeHtml(firstTexts.join('　') || '未入力')}</p>` : ''}
+        <div class="care-recheck-list" data-recheck-list></div>
+        <button type="button" class="care-recheck-open${o.open ? ' hidden' : ''}" data-recheck-open>＋ 測り直した値を記録する（再測定）</button>
+        <div class="care-recheck-new${o.open ? '' : ' hidden'}" data-recheck-new>
+          <p class="care-choice-label" data-recheck-title>再測定</p>
+          <div class="care-toilet-top care-recheck-when">
+            <span class="care-toilet-kind">時刻</span>
+            <input type="time" data-recheck-time value="${businessDate === dsTodayJst() ? dsNowTime() : ''}" aria-label="再測定の時刻">
+            <button type="button" class="care-treat-now" data-recheck-now aria-label="再測定の時刻を今にする">今</button>
+          </div>
+          <div class="ds-vitals care-recheck-vitals">
+            <label><span>体温</span>${input('temperature', '体温', 'decimal')}</label>
+            <label class="bp"><span>血圧</span><span class="ds-bp">${input('bpHigh', '上', 'numeric')}<i>/</i>${input('bpLow', '下', 'numeric')}</span></label>
+            <label><span>脈拍</span>${input('pulse', '脈拍', 'numeric')}</label>
+            <label><span>SpO2</span>${input('spo2', 'SpO2', 'numeric')}</label>
+          </div>
+          <p class="care-choice-label">理由（選ばなくても記録できます）</p>
+          <div class="care-choice care-recheck-reasons" role="group" aria-label="再測定の理由">${CARE_RECHECK_REASONS.map((reason) =>
+            `<button type="button" data-recheck-reason="${escapeHtml(reason)}" aria-pressed="false">${escapeHtml(reason)}</button>`).join('')}</div>
+          <label class="care-field care-treat-note"><span>一言（任意）</span><input data-recheck-note maxlength="${CARE_RECHECK_NOTE_MAX}" autocomplete="off" placeholder="例: 安静にしてから測り直した"></label>
+          <div class="care-recheck-actions">
+            <button type="button" class="care-recheck-save" data-recheck-save>この値で再測定を記録する</button>
+            ${o.open ? '<button type="button" class="care-recheck-cancel" data-recheck-clear>入れた値を消す</button>' : '<button type="button" class="care-recheck-cancel" data-recheck-cancel>やめる</button>'}
+          </div>
+          <p class="care-hint">測った項目だけ入れれば結構です（体温だけなど）。1回目の値は変わりません。打ち間違えた回は「取り消す」を押して、記録し直してください。</p>
+        </div>
+        <p class="care-recheck-status" role="status" aria-live="polite"></p>
+      </div>`;
+    }
+
+    // 新しい欄に、まだ記録していない値があるか(閉じる前の確かめ用)。あれば知らせる文、無ければ空
+    function careRecheckPending(root) {
+      const box = root && root.querySelector('[data-recheck-box]');
+      if (!box || careRecheckUi.busy) return '';
+      const typed = Array.from(box.querySelectorAll('[data-recheck-vital]')).some((input) => input.value.trim() !== '');
+      if (!typed) return '';
+      // スキャンの欄(開いたまま)は「入れた値を消す」、ケア記録の画面は「やめる」
+      const discard = box.querySelector('[data-recheck-clear]') ? '入れた値を消す' : 'やめる';
+      return `再測定の値が、まだ記録されていません。「この値で再測定を記録する」か「${discard}」を押してください。`;
+    }
+
+    // ctx: { host, userId, businessDate, care() 今のケア記録, beforeSend() 1回目の保存を待つ(任意), keepOpen 記録した後も新しい欄を開いたまま }
+    function bindCareRecheck(root, ctx) {
+      const box = root && root.querySelector('[data-recheck-box]');
+      if (!box || !ctx.host || !ctx.host.call) return;
+      let list = careRechecks(ctx.care());
+      careRecheckUi.busy = false;
+      const status = (text, isError) => {
+        const el = box.querySelector('.care-recheck-status');
+        if (!el) return;
+        el.textContent = text || '';
+        el.classList.toggle('error', Boolean(isError));
+      };
+      const newBox = box.querySelector('[data-recheck-new]');
+      const openButton = box.querySelector('[data-recheck-open]');
+      const render = () => {
+        box.querySelector('[data-recheck-list]').innerHTML = list.map((item) => careRecheckRowHtml(item, true)).join('');
+        const full = list.length >= CARE_RECHECK_MAX;
+        const next = list.length + 2;
+        box.querySelector('[data-recheck-title]').textContent = full ? `再測定は1日${CARE_RECHECK_MAX}回までです` : `再測定（${next}回目）`;
+        openButton.textContent = full ? `再測定は1日${CARE_RECHECK_MAX}回まで記録しました` : `＋ 測り直した値を記録する（${next}回目）`;
+        openButton.disabled = full;
+        const save = box.querySelector('[data-recheck-save]');
+        if (save) save.disabled = full || careRecheckUi.busy;
+      };
+      const clearNew = () => {
+        box.querySelectorAll('[data-recheck-vital], [data-recheck-note]').forEach((input) => {
+          input.value = '';
+          input.defaultValue = '';
+        });
+        box.querySelectorAll('[data-recheck-reason]').forEach((button) => button.setAttribute('aria-pressed', 'false'));
+        const time = box.querySelector('[data-recheck-time]');
+        if (time) {
+          time.value = ctx.businessDate === dsTodayJst() ? dsNowTime() : '';
+          time.defaultValue = time.value;
+        }
+      };
+      // やめた・消したときは、送りかけの番号も捨てる(次に入れる値は別の再測定)
+      const dropKey = () => {
+        const pending = careRecheckUi.pendingAdd;
+        if (pending && pending.userId === ctx.userId && pending.businessDate === ctx.businessDate) careRecheckUi.pendingAdd = null;
+      };
+      const apply = (result) => {
+        if (result && result.careRecord) {
+          ctx.host.applySaved(ctx.userId, { careRecord: result.careRecord });
+          list = careRechecks(result.careRecord);
+        }
+      };
+      const call = async (action, payload) => {
+        careRecheckUi.busy = true;
+        render();
+        status('送っています…', false);
+        try {
+          const result = await ctx.host.call(action, payload);
+          if (!result || result.ok === false) throw new Error((result && result.error) || '保存できませんでした。');
+          return result;
+        } finally {
+          careRecheckUi.busy = false;
+          if (box.isConnected) render();
+        }
+      };
+      render();
+      careBindVitalAdvance(box, 'data-recheck-vital', null);
+      box.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        if (event.target.closest('[data-recheck-note], [data-recheck-time]')) {
+          event.preventDefault();
+          event.stopPropagation();
+          event.target.blur();
+        }
+      });
+      box.addEventListener('click', async (event) => {
+        if (event.target.closest('[data-recheck-open]')) {
+          newBox.classList.remove('hidden');
+          openButton.classList.add('hidden');
+          status('', false);
+          const first = box.querySelector('[data-recheck-vital="temperature"]');
+          if (first) first.focus();
+          return;
+        }
+        if (event.target.closest('[data-recheck-clear]')) {
+          dropKey();
+          clearNew();
+          status('入れた値を消しました。', false);
+          const first = box.querySelector('[data-recheck-vital="temperature"]');
+          if (first) first.focus();
+          return;
+        }
+        if (event.target.closest('[data-recheck-cancel]')) {
+          dropKey();
+          clearNew();
+          newBox.classList.add('hidden');
+          openButton.classList.remove('hidden');
+          status('', false);
+          return;
+        }
+        if (event.target.closest('[data-recheck-now]')) {
+          const time = box.querySelector('[data-recheck-time]');
+          if (time) time.value = dsNowTime();
+          return;
+        }
+        const reasonButton = event.target.closest('[data-recheck-reason]');
+        if (reasonButton) {
+          const on = reasonButton.getAttribute('aria-pressed') !== 'true';
+          box.querySelectorAll('[data-recheck-reason]').forEach((button) => button.setAttribute('aria-pressed', 'false'));
+          if (on) reasonButton.setAttribute('aria-pressed', 'true');
+          return;
+        }
+        const del = event.target.closest('[data-recheck-del]');
+        if (del) {
+          if (careRecheckUi.busy) return;
+          const row = del.closest('[data-recheck-id]');
+          const item = row && list.find((entry) => entry.recheckId === row.dataset.recheckId);
+          if (!item) return;
+          if (!window.confirm(`${item.round}回目（${item.time}）の再測定を取り消しますか？（取り消したことは記録に残ります）`)) return;
+          try {
+            const result = await call('deleteVitalRecheck', { recheckId: item.recheckId });
+            if (!box.isConnected) return;
+            apply(result);
+            render();
+            status(`${item.round}回目の再測定を取り消しました。`, false);
+          } catch (error) {
+            if (box.isConnected) status(`取り消せませんでした。${friendlyError(error)}`, true);
+          }
+          return;
+        }
+        if (!event.target.closest('[data-recheck-save]') || careRecheckUi.busy) return;
+        const values = {};
+        box.querySelectorAll('[data-recheck-vital]').forEach((input) => { values[input.dataset.recheckVital] = careNumberText(input.value); });
+        const filled = {};
+        Object.keys(values).forEach((field) => { if (values[field] !== '') filled[field] = values[field]; });
+        if (!Object.keys(filled).length) {
+          status('測り直した値を1つ以上入れてください。', true);
+          const first = box.querySelector('[data-recheck-vital="temperature"]');
+          if (first) first.focus();
+          return;
+        }
+        const invalid = careValidate(filled);
+        if (invalid) {
+          status(invalid.message, true);
+          const input = box.querySelector(`[data-recheck-vital="${invalid.key}"]`);
+          if (input) input.focus();
+          return;
+        }
+        const timeInput = box.querySelector('[data-recheck-time]');
+        const time = careToHalfWidth(timeInput ? timeInput.value : '');
+        if (!/^\d{1,2}:\d{2}$/.test(time)) {
+          status('再測定の時刻を入れてください。', true);
+          if (timeInput) timeInput.focus();
+          return;
+        }
+        // ケア記録の画面では、1回目の欄に打った値の保存を先に送り終える(1回目が無いと再測定は記録できない)
+        if (ctx.beforeSend) {
+          careRecheckUi.busy = true;
+          render();
+          const ready = await ctx.beforeSend();
+          careRecheckUi.busy = false;
+          if (!box.isConnected) return;
+          render();
+          if (!ready) {
+            status('1回目の欄の保存ができていません。上の欄を確かめてください。', true);
+            return;
+          }
+        }
+        if (!careFirstVitalTaken(ctx.care())) {
+          status('1回目のバイタルがまだありません。先に1回目を入れてください。', true);
+          return;
+        }
+        const pressed = box.querySelector('[data-recheck-reason][aria-pressed="true"]');
+        const noteInput = box.querySelector('[data-recheck-note]');
+        const reason = pressed ? pressed.dataset.recheckReason : '';
+        const note = noteInput ? noteInput.value.trim() : '';
+        const clientKey = careRecheckAddKey(ctx.userId, ctx.businessDate, JSON.stringify([time, reason, note, CARE_RECHECK_FIELDS.map((field) => filled[field] || '')]));
+        const round = list.length + 2;
+        try {
+          const result = await call('saveVitalRecheck', Object.assign({
+            userId: ctx.userId,
+            businessDate: ctx.businessDate,
+            time,
+            reason,
+            note,
+            clientKey
+          }, filled));
+          if (careRecheckUi.pendingAdd && careRecheckUi.pendingAdd.key === clientKey) careRecheckUi.pendingAdd = null;
+          if (!box.isConnected) return;
+          apply(result);
+          clearNew();
+          if (!ctx.keepOpen) {
+            newBox.classList.add('hidden');
+            openButton.classList.remove('hidden');
+          }
+          render();
+          // 何回目かはサーバーが返した一覧で数える(返事が来なかった回が先に残っていても、ずれない)
+          const saved = list.find((item) => item.recheckId === result.recheckId);
+          if (result.duplicate) {
+            status(`この再測定は、前に押したときにもう記録されていました${saved ? `（${saved.round}回目 ${saved.time}）` : ''}。`, false);
+          } else {
+            status(`再測定（${saved ? saved.round : round}回目）を記録しました。`, false);
+          }
+        } catch (error) {
+          if (box.isConnected) status(`記録できませんでした。${friendlyError(error)}（電波のある所で、もう一度押してください）`, true);
+        }
+      });
+    }
+
     // 写真を端末で縮める(長辺1280pxのJPEG)。傷の様子が分かる程度に残し、送る量を減らす
     function dsResizePhoto(file) {
       return new Promise((resolve, reject) => {
@@ -6968,7 +7350,11 @@
     // 押さずに閉じると何も言わずに消えていた)。あれば確かめに出す文、無ければ空。送っている最中は、その送信に任せて空を返す
     function careTreatPending() {
       const form = document.querySelector('#careSheet form');
-      if (!form || careTreatUi.busy) return '';
+      if (!form) return '';
+      // バイタルの再測定の新しい欄に打った値(「この値で再測定を記録する」を押すまで送らない)
+      const recheck = careRecheckPending(form);
+      if (recheck) return recheck;
+      if (careTreatUi.busy) return '';
       const newNote = form.querySelector('[data-treat-new-note]');
       if (newNote && newNote.value.trim()) return '処置の内容が、まだ記録されていません。「この内容で処置を記録する」を押してください。';
       const changed = Array.from(form.querySelectorAll('[data-treat-id]')).some((row) => {
@@ -8359,7 +8745,10 @@
       const row = (entry) => {
         const weight = careWeightNeeded(entry.user, entry.care) || dsIsDraft(entry.userId, 'weight') || Boolean(dsListUi.weightOpen[entry.userId]);
         const last = weight ? careLastWeightText(entry.user) : '';
-        const inner = `<span class="ds-time">${escapeHtml(entry.services.arrival.time || '—')}</span>${avatarHtml(entry.user)}<span class="ds-person"><strong>${escapeHtml(entry.user.displayName)}${dsCareHouseMark(entry.user)}</strong><small>${escapeHtml(careVitalTexts(entry.care).join(' ・ ') || '未入力')}</small></span>`;
+        const rechecks = careRechecks(entry.care);
+        const lastRecheck = rechecks[rechecks.length - 1];
+        const recheckText = lastRecheck ? `<small class="ds-recheck-note">再測定 ${rechecks.length}回（最後 ${escapeHtml(lastRecheck.time)} ${escapeHtml(careVitalTexts(lastRecheck).join(' '))}）</small>` : '';
+        const inner = `<span class="ds-time">${escapeHtml(entry.services.arrival.time || '—')}</span>${avatarHtml(entry.user)}<span class="ds-person"><strong>${escapeHtml(entry.user.displayName)}${dsCareHouseMark(entry.user)}</strong><small>${escapeHtml(careVitalTexts(entry.care).join(' ・ ') || '未入力')}</small>${recheckText}</span>`;
         return `<div class="ds-row ds-edit-row ds-vital-row" style="--c:${DS_VITAL_COLOR}">${nameButton(entry, inner)}<div class="ds-vitals">
           <label><span>体温</span>${dsVitalInput(entry, 'temperature', '体温', 'decimal')}</label>
           <label class="bp"><span>血圧</span><span class="ds-bp">${dsVitalInput(entry, 'bpHigh', '上', 'numeric')}<i>/</i>${dsVitalInput(entry, 'bpLow', '下', 'numeric')}</span></label>
@@ -8373,7 +8762,7 @@
       body.innerHTML = `
         <div class="ds-counts single" style="--c:${DS_VITAL_COLOR}"><span><b>${measured}</b>名 測定済み</span>${arrived.length - measured ? `<span class="wait"><b>${arrived.length - measured}</b>名 まだ</span>` : ''}</div>
         ${note}
-        <div class="ds-edit-tools"><p>来所した方のバイタルを入力して、下の「変更を保存」を押します。単位：体温 ℃、血圧 mmHg、脈拍 回/分、SpO2 %、体重 kg（体重の欄は「体重測定」がありの方に出ます。ほかの方は「＋ 体重」で出せます）。体温・体重は小数点なしで打てます（365→36.5、523→52.3）。</p></div>
+        <div class="ds-edit-tools"><p>来所した方のバイタルを入力して、下の「変更を保存」を押します。単位：体温 ℃、血圧 mmHg、脈拍 回/分、SpO2 %、体重 kg（体重の欄は「体重測定」がありの方に出ます。ほかの方は「＋ 体重」で出せます）。体温・体重は小数点なしで打てます（365→36.5、523→52.3）。ここの欄は1回目です。測り直した値は、お名前を押してケア記録の「再測定」に入れてください（1回目は変わりません）。</p></div>
         <h2 class="ds-heading">来所した方（到着の早い順）</h2>
         <div class="list ds-rows">${arrived.map(row).join('') || '<p class="ds-empty">まだ来所の記録はありません。</p>'}</div>
         ${waiting.length ? `<h2 class="ds-heading">まだ来所していない方（予定あり）</h2><div class="list ds-rows">${waiting.map(mutedRow).join('')}</div>` : ''}`;
@@ -8415,8 +8804,21 @@
       if (!host || !host.save) return '';
       // スキャンの「バイタル」: QRを読んだ方のバイタルだけを入れる(来所のときは出さない)
       if (service === DS_VITAL_TAB) {
+        const vitalCare = host.care(userId) || {};
+        // 2026-12-07 原山さんの決め: 1回目が入っている方を読んだら、再測定の欄を出す(1回目の上書きを防ぐ)。
+        // 1回目は「1回目の空いている欄・体重を入れる」の中で、空いている欄と体重だけ足せる(入っている値は見るだけ。2026-12-07 原山さんの決め)。
+        // 体温だけ先に測って血圧をあとで足す・あとで体重を入れる使い方のため。打ち間違いの直しはケア記録の画面から
+        if (host.call && careFirstVitalTaken(vitalCare)) {
+          return `<div class="ds-quick ds-quick-vital-only ds-quick-recheck" style="--c:${DS_VITAL_COLOR}">
+        <p class="ds-quick-label">バイタル<small>1回目は入っています。測り直した値を下に入れて「この値で再測定を記録する」を押してください。1回目の値は変わりません。</small></p>
+        ${careRecheckBoxHtml(vitalCare, host.businessDate(), { open: true, first: true })}
+        <button type="button" class="ds-recheck-first-open" data-quick-first-open>1回目の空いている欄・体重を入れる</button>
+        <div class="ds-recheck-first-fields hidden" data-quick-first>${dsQuickVitalsHtml(host.findUser(userId), vitalCare, { fillOnly: true })}</div>
+        <p class="ds-quick-status" role="status" aria-live="polite"></p>
+      </div>`;
+        }
         return `<div class="ds-quick ds-quick-vital-only" style="--c:${DS_VITAL_COLOR}">
-        ${dsQuickVitalsHtml(host.findUser(userId), host.care(userId) || {})}
+        ${dsQuickVitalsHtml(host.findUser(userId), vitalCare)}
         <p class="ds-quick-status" role="status" aria-live="polite"></p>
       </div>`;
       }
@@ -8444,13 +8846,21 @@
     }
 
     // スキャンの「バイタル」でQRを読んだ直後に出すバイタルの欄。数字を入れて「バイタルを保存」を押す(測っていない項目は空のままでよい)
-    function dsQuickVitalsHtml(user, care) {
+    // opts.fillOnly: 1回目が入っている方の「1回目の空いている欄・体重を入れる」。入っている欄は見るだけ(readonly)、体重の欄はいつも出す
+    function dsQuickVitalsHtml(user, care, opts) {
+      const fillOnly = Boolean(opts && opts.fillOnly);
       const value = (field) => careHas(care[field]) ? String(care[field]) : '';
-      const input = (field, label, mode) => `<span class="ds-vin"><input data-quick-vital="${field}" inputmode="${mode}" autocomplete="off" value="${escapeHtml(value(field))}" placeholder="${label}" aria-label="${label}（${CARE_VITAL_UNITS[field]}）"><em>${CARE_VITAL_UNITS[field]}</em></span>`;
-      const weight = careWeightNeeded(user, care);
+      const input = (field, label, mode) => {
+        const locked = fillOnly && value(field) !== '';
+        return `<span class="ds-vin${locked ? ' ds-vin-locked' : ''}"><input data-quick-vital="${field}" inputmode="${mode}" autocomplete="off" value="${escapeHtml(value(field))}" placeholder="${label}" aria-label="${fillOnly ? '1回目の' : ''}${label}（${CARE_VITAL_UNITS[field]}）${locked ? '（入っています。ここでは変えられません）' : ''}"${locked ? ' readonly data-quick-locked' : ''}><em>${CARE_VITAL_UNITS[field]}</em></span>`;
+      };
+      const weight = fillOnly || careWeightNeeded(user, care);
       const last = weight ? careLastWeightText(user) : '';
-      return `<div class="ds-quick-vitals">
-        <p class="ds-quick-label">バイタル<small>入れ終えると次の欄へ移り、その都度保存します。体温・体重は小数点なしで打てます（365→36.5）。あとで記録一覧の「バイタル」からも直せます。</small></p>
+      const label = fillOnly
+        ? '<p class="ds-quick-label">1回目のバイタル<small>まだ空いている欄と体重だけ入れられます（入れると1回目に保存します）。入っている値はここでは変えられません。打ち間違いはケア記録の画面から直してください。</small></p>'
+        : '<p class="ds-quick-label">バイタル<small>入れ終えると次の欄へ移り、その都度保存します。体温・体重は小数点なしで打てます（365→36.5）。あとで記録一覧の「バイタル」からも直せます。</small></p>';
+      return `<div class="ds-quick-vitals${fillOnly ? ' ds-quick-fill-only' : ''}"${fillOnly ? ' data-quick-fill-only' : ''}>
+        ${label}
         <div class="ds-vitals">
           <label><span>体温</span>${input('temperature', '体温', 'decimal')}</label>
           <label class="bp"><span>血圧</span><span class="ds-bp">${input('bpHigh', '上', 'numeric')}<i>/</i>${input('bpLow', '下', 'numeric')}</span></label>
@@ -8458,8 +8868,8 @@
           <label><span>SpO2</span>${input('spo2', 'SpO2', 'numeric')}</label>
           ${weight ? `<label class="weight"><span>体重</span>${input('weight', '体重', 'decimal')}${last ? `<small>${escapeHtml(last)}</small>` : ''}</label>` : '<button type="button" class="ds-weight-add" data-quick-weight-add>＋ 体重</button>'}
         </div>
-        <button type="button" class="ds-quick-vital-save" data-quick-vital-save>バイタルを保存</button>
-        <button type="button" class="ds-vhist-open" data-quick-vital-history>過去2週間の記録を見る</button>
+        <button type="button" class="ds-quick-vital-save" data-quick-vital-save>${fillOnly ? '1回目に保存' : 'バイタルを保存'}</button>
+        ${fillOnly ? '' : '<button type="button" class="ds-vhist-open" data-quick-vital-history>過去2週間の記録を見る</button>'}
       </div>`;
     }
 
@@ -8470,6 +8880,14 @@
       if (!box) return;
       const seq = ++dsQuickUi.seq;
       const businessDate = (options && options.businessDate) || host.businessDate();
+      // スキャンの「バイタル」で1回目が入っている方: 再測定の欄(記録した後も、次の回を入れられるよう開いたまま)
+      bindCareRecheck(box, { host, userId, businessDate, care: () => host.care(userId) || {}, keepOpen: true });
+      const firstOpen = box.querySelector('[data-quick-first-open]');
+      if (firstOpen) firstOpen.addEventListener('click', () => {
+        const fields = box.querySelector('[data-quick-first]');
+        if (fields) fields.classList.remove('hidden');
+        firstOpen.classList.add('hidden');
+      });
       const labels = {};
       Object.keys(DS_EDIT_FIELDS).forEach((key) => DS_EDIT_FIELDS[key].forEach(([field, label]) => { labels[field] = label; }));
       const setStatus = (text, isError) => {
@@ -8515,14 +8933,21 @@
       // バイタル: この欄を出したとき(または前に保存したとき)から変えた欄だけを送る。
       // 別の端末・一覧で入った値を、ここで空のまま保存して消さないよう、今の記録とは比べない。範囲外(打ち間違い)は送らずに知らせる
       // auto: 欄から離れたときの自動保存(変わっていなければ何も出さない。打ち間違いは知らせるが、移った欄からは動かさない)
+      const fillOnlyBox = Boolean(box.querySelector('[data-quick-fill-only]'));
       const saveVitals = (auto) => {
         const patch = {};
         const inputs = {};
         box.querySelectorAll('[data-quick-vital]').forEach((input) => {
           const field = input.dataset.quickVital;
           inputs[field] = input;
+          // 1回目の入っている欄(見るだけ)は送らない
+          if (input.hasAttribute('data-quick-locked')) return;
           if (!careSameNumber(input.value, input.defaultValue)) patch[field] = input.value.trim();
         });
+        if (fillOnlyBox && Object.keys(patch).some((field) => patch[field] === '')) {
+          // 空いている欄に入れて保存したあと、消して空にするのは、ここではしない(ケア記録の画面から)
+          Object.keys(patch).filter((field) => patch[field] === '').forEach((field) => { delete patch[field]; });
+        }
         if (!Object.keys(patch).length) {
           if (!auto) setStatus('バイタルは変わっていません。', false);
           return;
@@ -8535,13 +8960,29 @@
           return;
         }
         const sent = Object.assign({}, patch);
-        save(patch, 'バイタル').then((ok) => {
+        // 1回目の空いている欄だけを足す保存(サーバーも、入っている値を変える保存は断る)
+        save(fillOnlyBox ? Object.assign({ vitalFillOnly: true }, patch) : patch, fillOnlyBox ? '1回目のバイタル' : 'バイタル').then((ok) => {
           if (!ok) return;
           // 保存できた値を「出したときの値」にする(次の保存で同じ値を送り直さない)
           Object.keys(sent).forEach((field) => {
             const input = inputs[field];
-            if (input && input.isConnected) input.defaultValue = String(sent[field]);
+            if (input && input.isConnected) {
+              input.defaultValue = String(sent[field]);
+              // 1回目に入った欄は、ここではもう見るだけ
+              if (fillOnlyBox && String(sent[field]) !== '') {
+                input.readOnly = true;
+                input.setAttribute('data-quick-locked', '');
+                if (input.parentElement) input.parentElement.classList.add('ds-vin-locked');
+              }
+            }
           });
+          // 再測定の欄の上の「1回目」の要約も直す
+          const firstLine = box.querySelector('.care-recheck-first');
+          if (fillOnlyBox && firstLine) {
+            const care = host.care(userId) || {};
+            const time = careItemTimes(care.itemTimes)['バイタル'] || '';
+            firstLine.innerHTML = `<b>1回目</b>${time ? ` ${escapeHtml(time)}` : ''}　${escapeHtml(careVitalTexts(care).join('　') || '未入力')}`;
+          }
         });
       };
       // 入れ終えたら次の欄へ・Enterでも次へ。欄から離れたら、その項目をすぐ保存する(「バイタルを保存」を押さなくてよい)
@@ -9026,13 +9467,20 @@
     function careNotebookRows(care, bathStatus, eventText, notices) {
       const c = care || {};
       const vitals = careVitalTexts(c);
+      const rechecks = careRechecks(c);
+      let vitalValue = vitals.join('　');
+      if (rechecks.length) {
+        const firstTime = careItemTimes(c.itemTimes)['バイタル'] || '';
+        vitalValue = [vitals.length ? `${firstTime ? `${firstTime}　` : ''}${vitals.join('　')}` : '']
+          .concat(rechecks.map((item) => `${item.time}（再測定）　${careVitalTexts(item).join('　')}`)).filter(Boolean).join('\n');
+      }
       const meal = careMealTexts(c);
       // bathStatus 'unplanned': 入浴の予定がない日(入浴もしていない)。「本日は入浴の予定はありません」と書く(未記録にしない。2026-12-01 原山さん「入れる」)
       const bath = bathStatus === 'done' ? '入浴されました'
         : (bathStatus === 'unplanned' ? '本日は入浴の予定はありません' : (bathStatus === 'refused' ? '本日は入浴されませんでした' : ''));
       const recreation = c.recreation === 'joined' ? '参加されました' : (c.recreation === 'absent' ? '本日は参加されませんでした' : '');
       return [
-        { label: 'バイタル', value: vitals.join('　') },
+        { label: 'バイタル', value: vitalValue, multi: rechecks.length > 0 },
         { label: '昼食', value: meal.join('　') },
         { label: 'おやつ', value: careHas(c.snackAmount) ? careAmountText(c.snackAmount) : '' },
         { label: '水分', value: careHas(c.fluidMl) ? `${c.fluidMl} ml` : '' },
@@ -9056,7 +9504,7 @@
       return `<article class="nb-card${entry.notices && entry.notices.length ? ' nb-tight' : ''}">
         <header><h2>連絡帳</h2><span>${escapeHtml(careDateLabel(dateText))}</span></header>
         <p class="nb-name">${escapeHtml(entry.user.displayName)} 様</p>
-        <table class="nb-table"><tbody>${rows.map((row) => `<tr class="${row.note ? 'nb-note' : (row.notice ? 'nb-notice' : '')}"><th scope="row">${row.label}</th><td>${row.value ? escapeHtml(row.value) : (row.note ? '' : '<span class="nb-empty">—</span>')}</td></tr>`).join('')}</tbody></table>
+        <table class="nb-table"><tbody>${rows.map((row) => `<tr class="${row.note ? 'nb-note' : (row.notice ? 'nb-notice' : (row.multi ? 'nb-multi' : ''))}"><th scope="row">${row.label}</th><td>${row.value ? escapeHtml(row.value) : (row.note ? '' : '<span class="nb-empty">—</span>')}</td></tr>`).join('')}</tbody></table>
         <footer>${entry.greeting ? `<span class="nb-greeting">${escapeHtml(entry.greeting)}</span>` : ''}<span class="nb-facility">${escapeHtml(CARE_FACILITY_NAME)}</span></footer>
         ${missing.length ? `<p class="nb-missing">未記録: ${escapeHtml(missing.join('・'))}（この表示は印刷されません）</p>` : ''}
         ${entry.canEditEvent ? `<div class="nb-event-edit" data-nb-event-user="${escapeHtml(entry.user.userId)}"><p>${escapeHtml(dsNotebookEventState(entry))}</p><button type="button" data-nb-event-edit>行事のお知らせを直す</button></div>` : ''}
@@ -10433,7 +10881,15 @@
         const high = dsVhNumber(record.bpHigh);
         const low = dsVhNumber(record.bpLow);
         const bp = high === null && low === null ? '<td class="vh-none">—</td>' : `<td>${high === null ? '—' : high}/${low === null ? '—' : low}</td>`;
-        return `<tr><th scope="row">${escapeHtml(dsVhShortDate(record.businessDate))}</th>${cell(record, 'temperature', 1)}${bp}${cell(record, 'pulse', 0)}${cell(record, 'spo2', 0)}${hasWeight ? cell(record, 'weight', 1) : ''}</tr>`;
+        const rechecks = Array.isArray(record.rechecks) ? record.rechecks : [];
+        const firstTime = rechecks.length && record.vitalTime ? `<small class="vh-time">${escapeHtml(record.vitalTime)}</small>` : '';
+        const recheckRows = rechecks.map((item) => {
+          const rHigh = dsVhNumber(item.bpHigh);
+          const rLow = dsVhNumber(item.bpLow);
+          const rBp = rHigh === null && rLow === null ? '<td class="vh-none">—</td>' : `<td>${rHigh === null ? '—' : rHigh}/${rLow === null ? '—' : rLow}</td>`;
+          return `<tr class="vh-recheck"><th scope="row"><small>${escapeHtml(String(item.round))}回目 ${escapeHtml(item.time || '')}</small></th>${cell(item, 'temperature', 1)}${rBp}${cell(item, 'pulse', 0)}${cell(item, 'spo2', 0)}${hasWeight ? '<td class="vh-none"></td>' : ''}</tr>`;
+        }).join('');
+        return `<tr><th scope="row">${escapeHtml(dsVhShortDate(record.businessDate))}${firstTime}</th>${cell(record, 'temperature', 1)}${bp}${cell(record, 'pulse', 0)}${cell(record, 'spo2', 0)}${hasWeight ? cell(record, 'weight', 1) : ''}</tr>${recheckRows}`;
       }).join('');
       body.innerHTML = `${periods}${range}
         <div class="vh-charts">${charts}</div>
@@ -10441,7 +10897,7 @@
           <thead><tr><th scope="col">日付</th><th scope="col">体温<small>℃</small></th><th scope="col">血圧<small>mmHg</small></th><th scope="col">脈拍<small>回/分</small></th><th scope="col">SpO2<small>%</small></th>${hasWeight ? '<th scope="col">体重<small>kg</small></th>' : ''}</tr></thead>
           <tbody>${rows}</tbody>
         </table></div>
-        <p class="ds-legend">新しい日が上です。スキャンの「バイタル」・記録一覧・ケア記録で入れた値を表示しています（測っていない日は出ません）。</p>`;
+        <p class="ds-legend">新しい日が上です。スキャンの「バイタル」・記録一覧・ケア記録で入れた値を表示しています（測っていない日は出ません）。測り直した日は、2回目からを日付の下の行に出します（グラフは1回目の値です）。</p>`;
     }
 
     // ===== ケアハウスに入居している方の印(2026-11-17 現場の要望「名前の横にケアハウスなど」) =====
@@ -10850,7 +11306,12 @@
       const transport = (value) => CARE_TRANSPORT_LABELS[value] || '';
       if (careHas(c.arrivalTime) || c.arrivalTransport) put(c.arrivalTime, 'time', '到着', transport(c.arrivalTransport));
       const vitals = careVitalTexts(c);
-      if (vitals.length) put(itemTimes['バイタル'], 'vital', 'バイタル', vitals.join('　'));
+      const rechecks = careRechecks(c);
+      if (vitals.length) put(itemTimes['バイタル'], 'vital', rechecks.length ? 'バイタル（1回目）' : 'バイタル', vitals.join('　'));
+      rechecks.forEach((item) => {
+        const reason = careRecheckReasonText(item);
+        put(item.time, 'vital', `バイタル（${item.round}回目・再測定）`, `${careVitalTexts(item).join('　')}${reason ? `（${reason}）` : ''}`);
+      });
       careExcretionEntries(c.excretionLog).forEach((entry) => {
         put(entry.time, 'toilet', entry.kind === '便' ? '排便' : '排尿', [entry.amount, entry.form].filter(Boolean).join('・'));
       });
