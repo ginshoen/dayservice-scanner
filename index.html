@@ -2228,6 +2228,52 @@
     @media print {
       .care-recheck-new, .care-recheck-open, .ds-recheck-first-open { display: none !important; }
     }
+    /* ===== 記録一覧の「特記事項」タブ(2026-12-09。タブを出す画面だけ9個並ぶ。スマホは5個ずつ2段で「レク」の右に来る) ===== */
+    .ds-tabs.has-notes { grid-template-columns: repeat(9, minmax(0, 1fr)); max-width: 940px; }
+    .dn-body { max-width: 760px; margin: 0 auto; padding-top: 6px; }
+    .dn-daybar { margin-bottom: 10px; }
+    .dn-write { margin: 0 0 12px; }
+    .dn-write-open { width: 100%; min-height: 52px; border: 1.5px dashed #b9aade; border-radius: 14px; background: #faf7ff; color: #5a4791; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
+    .dn-form .sb-field select { font-size: 16px; }
+    .dn-gap { margin-top: 10px; }
+    .sb-message.dn-error { background: #fdecec; color: #a02020; }
+    .dn-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+    .dn-filter button { display: inline-flex; align-items: baseline; gap: 6px; min-height: 44px; padding: 6px 14px; border: 1.5px solid #d9cfee; border-radius: 999px; background: #fff; color: #3c3550; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .dn-filter button small { font-size: 12px; font-weight: 600; color: #7a7392; }
+    .dn-filter button[aria-pressed="true"] { border-color: #6b55a8; background: #6b55a8; color: #fff; }
+    .dn-filter button[aria-pressed="true"] small { color: #eee8ff; }
+    .dn-note { padding: 12px 0; border-top: 1px dashed #ece6f5; }
+    .sb-card h3 + .dn-note { border-top: 0; }
+    .dn-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+    .dn-time { min-width: 3.2em; padding: 2px 8px; border-radius: 8px; background: #f1ebfa; color: #4b3d7a; font-size: 15px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+    .dn-name { min-height: 40px; padding: 0 4px; border: 0; background: none; color: #2f2a45; font: inherit; font-size: 16px; font-weight: 800; text-align: left; text-decoration: underline; text-decoration-color: #c9bde6; text-underline-offset: 4px; cursor: pointer; }
+    .dn-note .un-meta { margin-top: 6px; }
+    .dn-stale { margin: 0 0 12px; }
+    .dn-stale button { margin-top: 8px; }
+    /* 9個が1段に入りきらない幅(「バイタル」「特記事項」が折り返す。Mac の Chrome で約770px 以下。字の幅の違う端末のため余裕をみて 860px)は、5個ずつ2段にする。タブの無い現場の画面は変わらない */
+    @media (max-width: 860px) {
+      .ds-tabs.has-notes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    }
+    @media (max-width: 480px) {
+      .ds-tabs.has-notes button { padding: 6px 2px; font-size: 12.5px; }
+      .dn-filter button { padding: 6px 12px; font-size: 14px; }
+    }
+    @media print { .dn-write, .dn-form, .dn-filter, .dn-daybar, .dn-note .un-tools { display: none !important; } }
+    /* ===== 記録一覧の「水分」タブ(2026-12-13)。タブは 9個(現場)・10個(管理画面) ===== */
+    .ds-tabs { grid-template-columns: repeat(9, minmax(0, 1fr)); max-width: 940px; }
+    .ds-tabs.has-notes { grid-template-columns: repeat(10, minmax(0, 1fr)); max-width: 1040px; }
+    .ds-fluid-fill { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+    .ds-fluid-fill label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+    .ds-fluid-fill .ds-vin input { width: 6em; }
+    .ds-fluid-fill button[disabled] { opacity: .5; }
+    .ds-fluid-in input { width: 6em; }
+    @media (max-width: 960px) {
+      .ds-tabs, .ds-tabs.has-notes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    }
+    @media (max-width: 480px) {
+      .ds-tabs, .ds-tabs.has-notes { gap: 4px; padding: 8px; }
+      .ds-tabs button, .ds-tabs.has-notes button { padding: 6px 2px; font-size: 12.5px; }
+    }
     /* @@DS_EXTRA_CSS END@@ */
 
     .hidden { display: none !important; }
@@ -2692,7 +2738,7 @@
       </section>
 
       <section id="todayView" class="view">
-        <div class="page-heading"><div><div class="eyebrow" id="todayDate"></div><h1 id="todayTitle">今日の記録</h1><p id="todayLead">利用者を選ぶと、バイタルや食事などを記録できます。</p></div><div class="heading-actions"><button id="openRecordList" aria-label="来所・入浴・昼食・送り・実費の記録一覧">記録一覧</button><button id="openFeePicker" data-today-only aria-label="実費（おむつ・マスクなど）を記録">実費</button><button id="openPastRecords" aria-label="過去の記録を見る（利用者を選んで、月・日ごとに）">過去の記録</button><button id="openNotebook" data-today-only aria-label="今日の連絡帳を作成">連絡帳</button><button id="refreshToday" aria-label="表示している日の記録を更新">↻ 更新</button></div></div>
+        <div class="page-heading"><div><div class="eyebrow" id="todayDate"></div><h1 id="todayTitle">今日の記録</h1><p id="todayLead">利用者を選ぶと、バイタルや食事などを記録できます。</p></div><div class="heading-actions"><button id="openRecordList" aria-label="来所・入浴・昼食・送り・実費の記録一覧">記録一覧</button><button id="openRecFluid" data-today-only aria-label="来所した方のレクと水分量をまとめて入力">レク・水分</button><button id="openFeePicker" data-today-only aria-label="実費（おむつ・マスクなど）を記録">実費</button><button id="openPastRecords" aria-label="過去の記録を見る（利用者を選んで、月・日ごとに）">過去の記録</button><button id="openNotebook" data-today-only aria-label="今日の連絡帳を作成">連絡帳</button><button id="refreshToday" aria-label="表示している日の記録を更新">↻ 更新</button></div></div>
         <div class="ds-daybar" id="todayDayBar" role="group" aria-label="見る日を選ぶ">
           <div class="ds-daybar-row">
             <button type="button" data-day-step="-1" aria-label="前の日を見る">‹ 前の日</button>
@@ -3099,6 +3145,11 @@
         // 今日以外の日は見るだけ(記録一覧は、その場で直せる欄があるので開かない)
         if (app.dayView) return;
         openRecordList(scannerCareHost, metric.dataset.metric);
+      });
+      // レク・水分をまとめて入力(記録一覧の「レク」タブを開く。中に「水分」へ移るボタン。2026-12-13)
+      document.getElementById('openRecFluid').addEventListener('click', () => {
+        if (app.dayView) return;
+        openRecordList(scannerCareHost, DS_REC_TAB);
       });
       document.getElementById('openFeePicker').addEventListener('click', () => openFeePicker(scannerDsHost));
       document.getElementById('openPastRecords').addEventListener('click', () => openPastRecordPicker(scannerCareHost));
@@ -6425,10 +6476,10 @@
             ${careChoice('training', 'やったかどうか', CARE_TRAINING_CHOICES, v.training)}
             <div class="care-grid two care-time-row">${careItemTimeField('trainingTime', '機能訓練の時刻', v.trainingTime)}</div>
           </fieldset>
-          <fieldset class="care-group care-rec"><legend>レクリエーション</legend>
+          ${dsHalfDayFor(host, user.userId) && !v.recreation && !v.recreationTime ? '' : `<fieldset class="care-group care-rec"><legend>レクリエーション</legend>
             ${careChoice('recreation', '参加の有無', CARE_RECREATION_CHOICES, v.recreation)}
             <div class="care-grid two care-time-row">${careItemTimeField('recreationTime', 'レクの時刻', v.recreationTime)}</div>
-          </fieldset>
+          </fieldset>`}
           <label class="care-field care-note"><span>連絡帳への連絡事項（任意）</span><textarea data-care="notebookNote" rows="3" maxlength="500" placeholder="例: 歌の時間をとても楽しまれていました。">${escapeHtml(v.notebookNote)}</textarea></label>
           <p class="care-status" role="status" aria-live="polite"></p>
           <div class="care-confirm hidden" role="alert"><span data-care-confirm-text>保存できていない入力があります。</span>
@@ -7761,6 +7812,13 @@
     // 記録一覧の「レク」タブ(来所した方のレクの参加・不参加をまとめて入れる。2026-11-18 現場の要望「レクも項目に入れたい」)
     const DS_REC_TAB = 'rec';
     const DS_REC_COLOR = '#4d7c0f';
+    // 記録一覧の「水分」タブ(来所した方の水分量(1日の合計 ml)をまとめて入れる。2026-12-13 現場の要望「レクと水分量も一括入力」)
+    const DS_FLUID_TAB = 'fluid';
+    const DS_FLUID_COLOR = '#0e7490';
+    // 記録一覧の「特記事項」タブ(2026-12-09 原山さん了承)。その日の特記事項を全員分、時刻の順に見る・日付を選ぶ・利用者で絞る・書く。
+    // タブを出すのは host.notesTab が true の画面だけ(今は管理画面)。現場の画面(Scanner.html)には出さない
+    const DS_NOTES_TAB = 'notes';
+    const DS_NOTES_COLOR = '#6b55a8';
     // まとめの表の「実費」の欄(今日の一覧の実費の目印と同じ色)
     const DS_FEE_COLOR = '#a0306a';
     const DS_TRANSPORT_BY_SERVICE = { arrival: 'arrivalTransport', departure: 'departureTransport' };
@@ -7851,6 +7909,13 @@
       return state;
     }
 
+    // その日が午前のみか(実績の実利用時間が入っていればそれ、無ければ予定)。午前終了も午前のみ
+    function dsHalfDayFor(host, userId) {
+      const record = (host && host.record && host.record(userId)) || {};
+      const plan = host && host.plan ? host.plan(userId) : null;
+      return record.usageActual ? record.usageActual === 'half_am' : Boolean(plan && plan.usage === 'half_am');
+    }
+
     // 1人分の「何を・何時に・どうやって・誰が」。時刻はケア記録(手で直した時刻)を優先する。
     function dsEntryFor(host, user, events) {
       const userId = normalizeClientUserId(user.userId);
@@ -7889,7 +7954,7 @@
         arrived: Boolean(flags.arrival),
         halfDay: record.usageActual === 'half_am',
         // 今日が午前のみか(実績が無ければ予定)。一括の全量記録でおやつの対象から外すのに使う
-        halfDayToday: record.usageActual ? record.usageActual === 'half_am' : Boolean(plan && plan.usage === 'half_am'),
+        halfDayToday: dsHalfDayFor(host, userId),
         fees: host.feeRecords ? dsFeeRecordsFor(host, userId) : [],
         services
       };
@@ -7918,8 +7983,9 @@
     function openRecordList(host, tab) {
       dsListUi.host = host;
       // host.viewOnly: 現場画面で今日以外の日を見ているとき。直す欄のある種類ごとのタブは出さず、まとめの表だけ(2026-11-27)
-      dsListUi.tab = !host.viewOnly && (DS_SERVICES.includes(tab) || tab === DS_VITAL_TAB || tab === DS_REC_TAB) ? tab : 'summary';
+      dsListUi.tab = !host.viewOnly && (DS_SERVICES.includes(tab) || tab === DS_VITAL_TAB || tab === DS_FLUID_TAB || tab === DS_REC_TAB || (tab === DS_NOTES_TAB && dsNotesTabOn(host))) ? tab : 'summary';
       dsListUi.weightOpen = {};
+      dsListUi.fluidFill = '';
       dsListUi.events = null;
       dsListUi.eventsError = false;
       dsListUi.drafts = {};
@@ -7932,6 +7998,7 @@
       dsListUi.pick = {};
       dsListUi.pickTime = '';
       dsListUi.pickBusy = false;
+      dsNotesReset(host);
       const seq = ++dsListUi.seq;
       const previous = document.getElementById('dsRecordList');
       if (previous) previous.remove();
@@ -7947,9 +8014,9 @@
           <div class="nb-title"><strong>記録一覧</strong><span>${escapeHtml(careDateLabel(host.businessDate()))}${host.viewOnly ? '（見るだけ）' : ''}</span></div>
           <button type="button" class="primary" data-ds-print>印刷</button>
         </div>
-        <div class="ds-tabs" role="tablist" aria-label="一覧の種類"${host.viewOnly ? ' hidden' : ''}>
-          ${[['summary', 'まとめ']].concat(DS_SERVICES.map((key) => [key, DS_SERVICE_LABELS[key]]), [[DS_VITAL_TAB, 'バイタル'], [DS_REC_TAB, 'レク']]).map(([key, label]) =>
-            `<button type="button" role="tab" data-ds-tab="${key}" style="--c:${key === DS_VITAL_TAB ? DS_VITAL_COLOR : (key === DS_REC_TAB ? DS_REC_COLOR : (DS_SERVICE_COLORS[key] || '#2f5bd3'))}">${label}</button>`).join('')}
+        <div class="ds-tabs${dsNotesTabOn(host) ? ' has-notes' : ''}" role="tablist" aria-label="一覧の種類"${host.viewOnly ? ' hidden' : ''}>
+          ${[['summary', 'まとめ']].concat(DS_SERVICES.map((key) => [key, DS_SERVICE_LABELS[key]]), [[DS_VITAL_TAB, 'バイタル'], [DS_FLUID_TAB, '水分'], [DS_REC_TAB, 'レク']], dsNotesTabOn(host) ? [[DS_NOTES_TAB, '特記事項']] : []).map(([key, label]) =>
+            `<button type="button" role="tab" data-ds-tab="${key}" style="--c:${key === DS_VITAL_TAB ? DS_VITAL_COLOR : (key === DS_REC_TAB ? DS_REC_COLOR : (key === DS_FLUID_TAB ? DS_FLUID_COLOR : (key === DS_NOTES_TAB ? DS_NOTES_COLOR : (DS_SERVICE_COLORS[key] || '#2f5bd3'))))}">${label}</button>`).join('')}
         </div>
         <div class="ds-list-body" id="dsListBody"></div>
         <div class="ds-list-footer" id="dsListFooter" aria-live="polite"></div>`;
@@ -7965,6 +8032,7 @@
       overlay.querySelectorAll('[data-ds-tab]').forEach((button) => button.addEventListener('click', () => {
         dsListUi.tab = button.dataset.dsTab;
         renderRecordList();
+        dsNotesEnsureLoaded(host);
         const body = document.getElementById('dsListBody');
         if (body) overlay.scrollTop = 0;
       }));
@@ -7973,6 +8041,7 @@
       });
       bindRecordListBody(overlay);
       renderRecordList();
+      dsNotesEnsureLoaded(host);
       overlay.querySelector('[data-ds-close]').focus({ preventScroll: true });
       // 記録の方法(QR/手入力)と記録した職員は読取履歴から後で足す。届くまでは時刻だけで表示する。
       host.call('serviceLog', { businessDate: host.businessDate() }).then((result) => {
@@ -7993,6 +8062,7 @@
       overlay.addEventListener('click', (event) => {
         const host = dsListUi.host;
         if (!host) return;
+        if (dsNotesClick(event, host)) return;
         const history = event.target.closest('[data-ds-vhist]');
         if (history) {
           openVitalHistory(host, history.dataset.dsVhist, host.businessDate());
@@ -8066,6 +8136,11 @@
           renderRecordList();
           return;
         }
+        if (event.target.closest('[data-ds-fluid-fill]')) {
+          dsFillFluid();
+          renderRecordList();
+          return;
+        }
         const fill = event.target.closest('[data-ds-fill]');
         if (fill) {
           dsFillBlanks(fill.dataset.dsFill);
@@ -8100,6 +8175,7 @@
       });
       // バイタルの数字は打つたびに下書きへ入れる(一覧が書き直されても、下書きと入力中の欄は戻す)
       overlay.addEventListener('input', (event) => {
+        if (dsNotesInput(event)) return;
         // 送りをまとめて記録する時刻(一覧が書き直されても選んだ時刻を残す)
         if (event.target.id === 'dsDepartureAllTime') {
           dsListUi.departureTime = event.target.value;
@@ -8107,6 +8183,13 @@
         }
         if (event.target.id === 'dsDeparturePickTime') {
           dsListUi.pickTime = event.target.value;
+          return;
+        }
+        // 水分の「空欄の方に同じ量を入れる」の量(書き直されても残す。読める数のときだけボタンを押せる)
+        if (event.target.id === 'dsFluidFillValue') {
+          dsListUi.fluidFill = event.target.value;
+          const button = document.querySelector('#dsRecordList [data-ds-fluid-fill]');
+          if (button) button.disabled = !dsFluidFillAmount(event.target.value);
           return;
         }
         const input = event.target.closest('input[data-ds-vital]');
@@ -8117,6 +8200,12 @@
         renderRecordListFooter();
       });
       overlay.addEventListener('change', (event) => {
+        // 特記事項のタブ: 日付の欄(押すとカレンダー)と、書く方の選択
+        if (event.target.matches('[data-dn-date]')) {
+          if (dsListUi.host) dsNotesChangeDate(dsListUi.host, event.target.value);
+          return;
+        }
+        if (dsNotesInput(event)) return;
         if (event.target.id === 'dsDepartureAllTime') {
           dsListUi.departureTime = event.target.value;
           return;
@@ -8246,6 +8335,321 @@
         ? `\n\n※の方は来所が家族送迎でした。送りも家族送迎のときは、記録したあと、この一覧で「家族送迎」を押して保存してください。`
         : `\n\n家族送迎の方は、記録したあと、この一覧で「家族送迎」を押して保存してください。`;
       return `次の${targets.length}名の送りを ${time} で記録します。送迎は、書いていない方は「施設送迎」で入ります。よろしいですか？\n\n${names}${note}\n\n間違えた方は、あとでその方のケア記録から取り消せます。`;
+    }
+
+    // ===== 記録一覧の「特記事項」タブ(2026-12-09 原山さん了承) =====
+    // 1. まとめ・来所・…・レクの並びの「レク」の右。開くと、その日に書かれた特記事項が全員分、時刻の早い順に並ぶ
+    // 2. 日付を選んでほかの日の分を見る(タブの中だけの日付。画面の「今日の記録」の日付は動かさない。選べるのは今日まで)
+    // 3. 利用者名を押すと、その日のその方の分だけに絞る(もう一度押すか「全員」で戻す)
+    // 4. このタブから、利用者を選んで、選んでいる日の特記事項として書く(保存は今までの addUserNote)
+    // 決まりは今までどおり: 全職員が書く・見る、内容を直す・消すは主任以上、時刻だけは一般職員も直せる、
+    // 前の日に書けるのは一般職員は2週間まで・確定済みの日は不可(サーバーが断る)、連絡帳には出さない。
+    // 直す・消す・時刻を直すは、その方の特記事項の画面(openUserNotes)を開いて行う(権限の扱いを二重に作らない。主任以上はその特記事項の「直す」「消す」の所、一般職員は時刻を直す形で開く)
+    const dsNotesUi = { date: '', data: null, error: '', loading: false, seq: 0, formRev: 0, filter: '', filterName: '', formOpen: false, formUser: '', draft: '', draftTime: '', timeTouched: false, saving: false, message: '', messageError: false };
+
+    function dsNotesTabOn(host) {
+      return Boolean(host && host.notesTab && host.call && !host.viewOnly);
+    }
+
+    function dsNotesReset(host) {
+      const date = (host && typeof host.businessDate === 'function' && host.businessDate()) || dsTodayJst();
+      Object.assign(dsNotesUi, { date: date, data: null, error: '', loading: false, filter: '', filterName: '', formOpen: false, formUser: '', draft: '', draftTime: date === dsTodayJst() ? dsNowTime() : '', timeTouched: false, saving: false, message: '', messageError: false });
+      dsNotesUi.seq++;
+    }
+
+    // タブを開いたとき、まだ読んでいなければ読む。読んであれば、ほかの画面で書かれた分も出るよう静かに読み直す
+    function dsNotesEnsureLoaded(host) {
+      if (dsListUi.tab !== DS_NOTES_TAB || !dsNotesTabOn(host) || dsNotesUi.loading || dsNotesUi.saving) return;
+      dsLoadDayNotes(host, Boolean(dsNotesUi.data));
+    }
+
+    function dsNotesHasUnsaved() {
+      return Boolean(dsNotesUi.formOpen && String(dsNotesUi.draft || '').trim());
+    }
+
+    // その日の特記事項を読み込む。日付を変えたあとに届いた前の日の返事は捨てる
+    function dsLoadDayNotes(host, quiet) {
+      const seq = ++dsNotesUi.seq;
+      const date = dsNotesUi.date;
+      dsNotesUi.error = '';
+      dsNotesUi.loading = true;
+      if (!quiet) dsNotesUi.data = null;
+      if (dsListUi.tab === DS_NOTES_TAB) renderRecordList();
+      return host.call('dayNotes', { businessDate: date }).then((result) => {
+        if (seq !== dsNotesUi.seq || dsNotesUi.date !== date) return;
+        dsNotesUi.loading = false;
+        if (!result || result.ok === false) throw new Error((result && result.error) || '読み込めませんでした。');
+        dsNotesUi.data = Object.assign({}, result, { notes: (result.notes || []).map((note) => Object.assign({}, note, { userId: normalizeClientUserId(note.userId) })) });
+        // 開いている日が画面の日なら、今日の一覧の「特記事項 済」も合わせる
+        if (date === host.businessDate() && typeof host.setNoted === 'function') {
+          const noted = {};
+          dsNotesUi.data.notes.forEach((note) => { noted[note.userId] = true; });
+          Object.keys(noted).forEach((userId) => host.setNoted(userId, true));
+        }
+        if (dsListUi.tab === DS_NOTES_TAB) renderRecordList();
+      }).catch((error) => {
+        if (seq !== dsNotesUi.seq) return;
+        dsNotesUi.loading = false;
+        dsNotesUi.error = sbErrorText(error);
+        if (dsListUi.tab === DS_NOTES_TAB) renderRecordList();
+      });
+    }
+
+    // 書くときに選べる方: 利用中の方を五十音で。画面の日なら、その日に予定・記録のある方を先に
+    function dsNotesUserOptions(host) {
+      const all = host.users().slice().sort(kanaSort);
+      let first = [];
+      if (dsNotesUi.date === host.businessDate()) {
+        const ids = {};
+        dsListEntries(host).filter((entry) => !entry.cancelled).forEach((entry) => { ids[entry.userId] = true; });
+        first = all.filter((user) => ids[normalizeClientUserId(user.userId)]);
+      }
+      const rest = all.filter((user) => !first.includes(user));
+      const option = (user) => {
+        const id = normalizeClientUserId(user.userId);
+        return `<option value="${escapeHtml(id)}"${dsNotesUi.formUser === id ? ' selected' : ''}>${escapeHtml(user.displayName)} 様</option>`;
+      };
+      const head = `<option value=""${dsNotesUi.formUser ? '' : ' selected'}>— 押して選んでください —</option>`;
+      if (!first.length) return head + rest.map(option).join('');
+      return `${head}<optgroup label="この日に利用の方">${first.map(option).join('')}</optgroup>${rest.length ? `<optgroup label="そのほかの方">${rest.map(option).join('')}</optgroup>` : ''}`;
+    }
+
+    function dsNoteNameOf(host, note) {
+      const user = host.findUser(note.userId);
+      return (user && user.displayName) || note.displayName || '';
+    }
+
+    function renderDayNotes(host, body) {
+      // 打っている途中に書き直されても、同じ欄に戻す
+      const active = document.activeElement;
+      const focusKey = active && body.contains(active) && active.dataset ? active.dataset.dnField : '';
+      const selection = focusKey && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
+      const today = dsTodayJst();
+      const date = dsNotesUi.date || today;
+      const data = dsNotesUi.data;
+      const isToday = date === today;
+      const dayBar = `
+        <div class="ds-daybar dn-daybar" role="group" aria-label="特記事項を見る日を選ぶ">
+          <div class="ds-daybar-row">
+            <button type="button" data-dn-step="-1" aria-label="前の日の特記事項を見る"${dsNotesUi.saving ? ' disabled' : ''}>‹ 前の日</button>
+            <label class="ds-daybar-pick"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>${escapeHtml(dsDayShortLabel(date, today))}</span><input type="date" data-dn-date value="${escapeHtml(date)}" max="${escapeHtml(today)}" aria-label="特記事項を見る日を選ぶ（押すとカレンダーが開きます）"${dsNotesUi.saving ? ' disabled' : ''}></label>
+            <button type="button" data-dn-step="1" aria-label="次の日の特記事項を見る"${isToday || dsNotesUi.saving ? ' disabled' : ''}>次の日 ›</button>
+          </div>
+          ${isToday ? '' : `<div class="ds-daybar-note" role="status"><span>${escapeHtml(dsDayShortLabel(date, today))}の特記事項を見ています</span><button type="button" data-dn-today${dsNotesUi.saving ? ' disabled' : ''}>今日に戻る</button></div>`}
+        </div>`;
+      const message = dsNotesUi.message ? `<p class="sb-message${dsNotesUi.messageError ? ' dn-error' : ''}" role="status">${escapeHtml(dsNotesUi.message)}</p>` : '';
+      // 書く欄は一覧と分けて書き直す(読み込みの返事が届いても、打っている途中の欄を作り直さない。日本語の変換中に消えないように)
+      const formHtml = (draft) => dsNotesUi.formOpen ? `
+        <section class="sb-card dn-form" aria-label="特記事項を書く">
+          <h3>特記事項を書く</h3>
+          ${isToday ? '' : `<p class="care-past-note" role="note">${escapeHtml(dsDayShortLabel(date, today))}の特記事項として書きます。時刻はその時の時刻を入れてください。</p>`}
+          <label class="sb-field"><span>どなたのことか</span><select data-dn-field="user" aria-label="特記事項を書く利用者">${dsNotesUserOptions(host)}</select></label>
+          <label class="sb-field dn-gap"><span>内容</span><textarea data-dn-field="draft" rows="3" maxlength="500" placeholder="例: お風呂がぬるいと話されていた。次回は湯温を確かめてから声をかける。">${escapeHtml(draft)}</textarea></label>
+          <label class="un-time"><span>時刻</span><input type="time" data-dn-field="time" value="${escapeHtml(dsNotesUi.draftTime)}" aria-label="特記事項の時刻"><button type="button" class="un-now" data-dn-now aria-label="時刻を今にする">今</button></label>
+          <div class="sb-actions dn-gap"><button type="button" class="primary" data-dn-add${dsNotesUi.saving ? ' disabled' : ''}>${dsNotesUi.saving ? '保存しています…' : '保存'}</button><button type="button" data-dn-cancel${dsNotesUi.saving ? ' disabled' : ''}>やめる</button></div>
+          <p class="sb-legend">書いた日・時刻とあなたの名前が残ります。職員だけが見られ、連絡帳（ご家族あて）には出ません。</p>
+        </section>` : `<div class="dn-write"><button type="button" class="dn-write-open" data-dn-open-form>＋ 特記事項を書く</button></div>`;
+      let list = '';
+      if (!data) {
+        list = dsNotesUi.error
+          ? `<div class="empty-state"><strong>読み込めませんでした</strong>${escapeHtml(dsNotesUi.error)}<br><button type="button" data-dn-reload>もう一度読む</button></div>`
+          : '<p class="ds-note">読み込んでいます…</p>';
+      } else {
+        const notes = data.notes || [];
+        const counts = {};
+        const order = [];
+        notes.forEach((note) => {
+          if (!counts[note.userId]) { counts[note.userId] = 0; order.push(note); }
+          counts[note.userId]++;
+        });
+        const chipUsers = order.map((note) => ({ userId: note.userId, name: dsNoteNameOf(host, note) }))
+          .sort((a, b) => kanaSort(host.findUser(a.userId) || { displayName: a.name }, host.findUser(b.userId) || { displayName: b.name }));
+        // 絞っている方がこの日に書かれていなくても、選んでいることが分かるように札を残す
+        if (dsNotesUi.filter && !counts[dsNotesUi.filter]) {
+          const user = host.findUser(dsNotesUi.filter);
+          chipUsers.unshift({ userId: dsNotesUi.filter, name: (user && user.displayName) || dsNotesUi.filterName || '' });
+        }
+        const chips = notes.length || dsNotesUi.filter ? `<div class="dn-filter" role="group" aria-label="利用者で絞る">
+            <button type="button" data-dn-filter="" aria-pressed="${!dsNotesUi.filter}">全員<small>${notes.length}件</small></button>
+            ${chipUsers.map((item) => `<button type="button" data-dn-filter="${escapeHtml(item.userId)}" aria-pressed="${dsNotesUi.filter === item.userId}">${escapeHtml(item.name)}<small>${counts[item.userId] || 0}件</small></button>`).join('')}
+          </div>` : '';
+        const shown = dsNotesUi.filter ? notes.filter((note) => note.userId === dsNotesUi.filter) : notes;
+        const filterName = dsNotesUi.filter ? ((host.findUser(dsNotesUi.filter) || {}).displayName || (shown[0] && shown[0].displayName) || dsNotesUi.filterName || '') : '';
+        const rows = shown.map((note) => {
+          const enteredOn = String(note.createdAt || '').slice(0, 10);
+          const late = enteredOn && note.noteDate && enteredOn !== note.noteDate ? `<span>（${escapeHtml(dsDayShortLabel(enteredOn, today))}に入力）</span>` : '';
+          const edited = note.updatedBy ? `<span>${escapeHtml(note.updatedBy)} が直しました</span>` : '';
+          const canTime = data.canEdit || note.noteDate === (data.today || today) || dsDayStaffEditable(note.noteDate, data.today || today);
+          const tool = data.canEdit
+            ? `<button type="button" class="sb-link" data-dn-edit="${escapeHtml(note.noteId)}" data-dn-user="${escapeHtml(note.userId)}">直す・消す</button>`
+            : (canTime ? `<button type="button" class="sb-link" data-dn-edit="${escapeHtml(note.noteId)}" data-dn-user="${escapeHtml(note.userId)}">時刻を直す</button>` : '');
+          return `<article class="dn-note" style="--c:${DS_NOTES_COLOR}">
+            <div class="dn-head"><span class="dn-time">${escapeHtml(note.time || '—')}</span><button type="button" class="dn-name" data-dn-filter="${escapeHtml(note.userId)}" aria-label="${escapeHtml(dsNoteNameOf(host, note))}様の分だけを見る">${escapeHtml(dsNoteNameOf(host, note))} 様</button></div>
+            <p class="un-text">${escapeHtml(note.body)}</p>
+            <div class="un-meta"><span>${escapeHtml(note.createdBy)}</span>${late}${edited}</div>
+            ${tool ? `<div class="un-tools">${tool}</div>` : ''}
+          </article>`;
+        }).join('');
+        const empty = dsNotesUi.filter
+          ? `<p class="sb-empty">${escapeHtml(dsDayShortLabel(date, today))}の${escapeHtml(filterName)}様の特記事項はありません。</p>`
+          : `<p class="sb-empty">${escapeHtml(dsDayShortLabel(date, today))}の特記事項はまだありません。</p>`;
+        // 読み直し(保存のあと・タブを押したとき)に失敗したときは、前の一覧のまま出して知らせる
+        const stale = dsNotesUi.error
+          ? `<div class="sb-message dn-error dn-stale" role="alert"><strong>最新を読み込めませんでした。</strong>下の一覧は前に読んだときのものです。${escapeHtml(dsNotesUi.error)}<br><button type="button" data-dn-reload>もう一度読む</button></div>`
+          : '';
+        list = `${stale}${chips}
+          <section class="sb-card dn-list"><h3>${escapeHtml(dsDayShortLabel(date, today))}の特記事項${dsNotesUi.filter ? `（${escapeHtml(filterName)}様）` : ''}${shown.length ? `　${shown.length}件` : ''}</h3>
+            ${rows || empty}
+          </section>
+          <p class="ds-legend">時刻の早い順です。お名前を押すと、その方の分だけになります。${data.canEdit ? '「直す・消す」を押すと、その方の特記事項の画面が開きます。' : '内容を直す・消すのは主任・管理者に頼んでください。'}</p>`;
+      }
+      let root = body.querySelector(':scope > .dn-body');
+      if (!root) {
+        body.innerHTML = '<div class="dn-body"><div data-dn-slot="head"></div><div data-dn-slot="form"></div><div data-dn-slot="list"></div></div>';
+        root = body.firstElementChild;
+      }
+      root.querySelector('[data-dn-slot="head"]').innerHTML = dayBar + message;
+      root.querySelector('[data-dn-slot="list"]').innerHTML = list;
+      const formSlot = root.querySelector('[data-dn-slot="form"]');
+      // 作り直すのは、欄の形が変わるとき(開く・閉じる・保存中・日付)と、こちらで中身を入れ替えたとき(formRev)だけ。打った中身・選んだ方・時刻は画面の欄がそのまま持っている
+      const formKey = JSON.stringify([dsNotesUi.formOpen, dsNotesUi.saving, date, today, dsNotesUi.formRev, host.users().length]);
+      if (formSlot.dnKey === formKey) return;
+      formSlot.innerHTML = formHtml(dsNotesUi.draft);
+      formSlot.dnKey = formKey;
+      if (focusKey) {
+        const field = body.querySelector(`[data-dn-field="${focusKey}"]`);
+        if (field) {
+          field.focus({ preventScroll: true });
+          if (selection) { try { field.setSelectionRange(selection[0], selection[1]); } catch (error) { /* 選べない欄は無視 */ } }
+        }
+      }
+    }
+
+    // 日を変える。書きかけがあれば、書く日が変わることを確かめる
+    function dsNotesChangeDate(host, value) {
+      const today = dsTodayJst();
+      const next = dsDayClamp(value, today);
+      if (!next || next === dsNotesUi.date) {
+        renderRecordList();
+        return;
+      }
+      if (dsNotesHasUnsaved() && !window.confirm(`書きかけの特記事項があります。日付を変えると、${dsDayShortLabel(next, today)}の分として書くことになります。日付を変えますか？`)) {
+        renderRecordList();
+        return;
+      }
+      dsNotesUi.date = next;
+      dsNotesUi.message = '';
+      if (!dsNotesUi.timeTouched) dsNotesUi.draftTime = next === today ? dsNowTime() : '';
+      dsLoadDayNotes(host);
+    }
+
+    // 記録一覧の中の操作(bindRecordListBody から呼ぶ)。扱ったら true
+    function dsNotesClick(event, host) {
+      const target = event.target;
+      const pick = (selector) => target.closest(selector);
+      if (!pick('.dn-body')) return false;
+      if (pick('[data-dn-reload]')) { dsLoadDayNotes(host, Boolean(dsNotesUi.data)); return true; }
+      if (dsNotesUi.saving) return true;
+      const step = pick('[data-dn-step]');
+      if (step) { dsNotesChangeDate(host, dsDayShift(dsNotesUi.date, Number(step.dataset.dnStep))); return true; }
+      if (pick('[data-dn-today]')) { dsNotesChangeDate(host, dsTodayJst()); return true; }
+      const filter = pick('[data-dn-filter]');
+      if (filter) {
+        const userId = filter.dataset.dnFilter;
+        dsNotesUi.filter = userId && dsNotesUi.filter !== userId ? userId : '';
+        // 利用者の一覧にいない方(前に利用されていた方)も、ほかの日に移って名前の札が空にならないよう名前を覚えておく
+        const shownNote = dsNotesUi.filter && dsNotesUi.data ? (dsNotesUi.data.notes || []).find((note) => note.userId === dsNotesUi.filter) : null;
+        dsNotesUi.filterName = shownNote ? dsNoteNameOf(host, shownNote) : (dsNotesUi.filter ? dsNotesUi.filterName : '');
+        renderRecordList();
+        return true;
+      }
+      if (pick('[data-dn-open-form]')) {
+        dsNotesUi.formOpen = true;
+        dsNotesUi.message = '';
+        // 絞っている方を初めから選んでおく。利用者の一覧にいない方は選べないので選ばない
+        if (!dsNotesUi.formUser && dsNotesUi.filter && host.findUser(dsNotesUi.filter)) dsNotesUi.formUser = dsNotesUi.filter;
+        if (!dsNotesUi.timeTouched) dsNotesUi.draftTime = dsNotesUi.date === dsTodayJst() ? dsNowTime() : '';
+        renderRecordList();
+        const field = document.querySelector('#dsRecordList [data-dn-field="user"]');
+        if (field) field.focus();
+        return true;
+      }
+      if (pick('[data-dn-cancel]')) {
+        if (String(dsNotesUi.draft || '').trim() && !window.confirm('書きかけの特記事項を消して閉じますか？')) return true;
+        Object.assign(dsNotesUi, { formOpen: false, formUser: '', draft: '', timeTouched: false, message: '' });
+        renderRecordList();
+        return true;
+      }
+      if (pick('[data-dn-now]')) {
+        dsNotesUi.draftTime = dsNowTime();
+        dsNotesUi.timeTouched = true;
+        dsNotesUi.formRev++;
+        renderRecordList();
+        return true;
+      }
+      if (pick('[data-dn-add]')) { dsNotesAdd(host); return true; }
+      const edit = pick('[data-dn-edit]');
+      if (edit) {
+        // その方の特記事項の画面を、この特記事項を直す形で開く。書く日はこのタブの日。閉じたらこのタブを読み直す
+        const noteHost = Object.assign({}, host, {
+          businessDate: () => dsNotesUi.date,
+          setNoted: (userId, noted) => { if (dsNotesUi.date === host.businessDate() && typeof host.setNoted === 'function') host.setNoted(userId, noted); }
+        });
+        openUserNotes(noteHost, edit.dataset.dnUser, { editNoteId: edit.dataset.dnEdit, onClose: () => { if (document.getElementById('dsRecordList')) dsLoadDayNotes(host, true); } });
+        return true;
+      }
+      return true;
+    }
+
+    function dsNotesInput(event) {
+      const field = event.target.dataset && event.target.dataset.dnField;
+      if (!field) return false;
+      if (field === 'draft') dsNotesUi.draft = event.target.value;
+      if (field === 'time') { dsNotesUi.draftTime = event.target.value; dsNotesUi.timeTouched = true; }
+      if (field === 'user') dsNotesUi.formUser = event.target.value;
+      return true;
+    }
+
+    function dsNotesAdd(host) {
+      const date = dsNotesUi.date;
+      const fail = (text, focus) => {
+        dsNotesUi.message = text;
+        dsNotesUi.messageError = true;
+        renderRecordList();
+        const field = focus && document.querySelector(`#dsRecordList [data-dn-field="${focus}"]`);
+        if (field) field.focus();
+      };
+      if (!dsNotesUi.formUser || !host.findUser(dsNotesUi.formUser)) return fail('どなたのことか選んでください。', 'user');
+      if (!String(dsNotesUi.draft || '').trim()) return fail('特記事項の内容を入れてください。', 'draft');
+      const time = careToHalfWidth(dsNotesUi.draftTime || '');
+      if (!/^\d{1,2}:\d{2}$/.test(time)) return fail('特記事項の時刻を入れてください（何時のことか）。', 'time');
+      const userId = dsNotesUi.formUser;
+      const name = (host.findUser(userId) || {}).displayName || '';
+      dsNotesUi.saving = true;
+      dsNotesUi.message = '';
+      dsNotesUi.messageError = false;
+      renderRecordList();
+      return host.call('addUserNote', { userId: userId, body: dsNotesUi.draft, time: time, businessDate: date }).then((result) => {
+        if (!result || result.ok === false) throw new Error((result && result.error) || '保存できませんでした。');
+        dsNotesUi.saving = false;
+        Object.assign(dsNotesUi, { formOpen: false, formUser: '', draft: '', timeTouched: false, draftTime: date === dsTodayJst() ? dsNowTime() : '' });
+        dsNotesUi.message = `${name ? `${name}様の` : ''}特記事項を保存しました。`;
+        dsNotesUi.messageError = false;
+        if (date === host.businessDate() && typeof host.setNoted === 'function') host.setNoted(userId, true);
+        if (!document.getElementById('dsRecordList')) return null;
+        return dsLoadDayNotes(host, true);
+      }).catch((error) => {
+        dsNotesUi.saving = false;
+        // 通信が切れただけで、実は保存できていることもある。一覧を読み直して、確かめてから保存し直してもらう
+        dsNotesUi.message = `保存できませんでした。${sbErrorText(error)} 下の一覧に入っていないか確かめてから、保存し直してください。`;
+        dsNotesUi.messageError = true;
+        if (!document.getElementById('dsRecordList')) return null;
+        if (dsNotesUi.date !== date) {
+          renderRecordList();
+          return null;
+        }
+        return dsLoadDayNotes(host, true);
+      });
     }
 
     // ===== 送りを選んで記録する(2026-12-04 現場の要望「送りの方で午前のみで帰る方など、複数人選択して一括入力」) =====
@@ -8396,7 +8800,7 @@
       const host = dsListUi.host;
       const key = dsListUi.tab;
       if (key === DS_REC_TAB) {
-        dsListEntries(host).filter((entry) => !entry.cancelled && entry.arrived).forEach((entry) => {
+        dsListEntries(host).filter((entry) => !entry.cancelled && entry.arrived && !entry.halfDayToday).forEach((entry) => {
           if (dsFieldBlank(entry, 'recreation')) dsSetDraft(entry.userId, 'recreation', value, true);
         });
         return;
@@ -8438,6 +8842,14 @@
         renderRecordListFooter();
         return;
       }
+      // 特記事項のタブで保存している間は閉じない。書きかけがあれば確かめる(2026-12-09)
+      if (dsNotesUi.saving) {
+        dsNotesUi.message = '特記事項を保存しています。終わるまでお待ちください。';
+        dsNotesUi.messageError = false;
+        if (dsListUi.tab === DS_NOTES_TAB) renderRecordList();
+        return;
+      }
+      if (dsNotesHasUnsaved() && !window.confirm('書きかけの特記事項があります（まだ保存していません）。閉じますか？')) return;
       if (dsDraftCount()) {
         dsListUi.confirmClose = true;
         renderRecordListFooter();
@@ -8449,6 +8861,11 @@
     // スマホ・ブラウザの「戻る」。保存していない変更があれば閉じずに確認を出す
     function recordListBack() {
       if (!document.getElementById('dsRecordList')) return;
+      if (dsNotesUi.saving || dsNotesHasUnsaved()) {
+        GinNav.push('dsRecordList', recordListBack);
+        requestCloseRecordList();
+        return;
+      }
       if (dsListUi.saving || dsListUi.pickBusy || dsDraftCount()) {
         GinNav.push('dsRecordList', recordListBack);
         requestCloseRecordList();
@@ -8462,6 +8879,8 @@
       if (existing) existing.remove();
       document.body.classList.remove('dslist-open');
       dsListUi.seq++;
+      dsNotesUi.seq++;
+      dsNotesUi.loading = false;
       dsListUi.drafts = {};
       dsListUi.filled = {};
       dsListUi.confirmClose = false;
@@ -8608,6 +9027,11 @@
         button.setAttribute('aria-selected', String(button.dataset.dsTab === dsListUi.tab));
       });
       renderRecordListFooter();
+      // 特記事項のタブは、予定・記録のない日でも見る・書くので、一覧の方がいないときより先に分ける
+      if (dsListUi.tab === DS_NOTES_TAB) {
+        renderDayNotes(host, body);
+        return;
+      }
       const entries = dsListEntries(host);
       const canOpen = Boolean(host.save && host.bathState);
       const nameHtml = (entry) => canOpen
@@ -8648,6 +9072,10 @@
       }
       if (dsListUi.tab === DS_REC_TAB) {
         renderRecList(host, body, entries, note, canOpen);
+        return;
+      }
+      if (dsListUi.tab === DS_FLUID_TAB) {
+        renderFluidList(host, body, entries, note, canOpen);
         return;
       }
       const key = dsListUi.tab;
@@ -8770,10 +9198,14 @@
 
     // 「レク」タブ: 来所した方のレクの参加・不参加を一覧のまま選んで、まとめて保存する(ケア記録の「レクリエーション」と同じ欄)
     function renderRecList(host, body, entries, note, canOpen) {
+      // 午前のみ(実績の「午前」・午前終了、実績が無ければ予定の「午前」)の方はレクに出ない(2026-12-13 現場の要望)。
+      // ただし、すでにレクが入っている方は直せるように出す
+      const recShown = (entry) => !entry.halfDayToday || Boolean(dsSavedValue(entry.userId, 'recreation'));
       const active = entries.filter((entry) => !entry.cancelled);
-      const arrived = active.filter((entry) => entry.arrived)
+      const hiddenHalf = active.filter((entry) => (entry.arrived || entry.planned) && !recShown(entry)).length;
+      const arrived = active.filter((entry) => entry.arrived && recShown(entry))
         .sort((a, b) => (a.services.arrival.time || '99:99').localeCompare(b.services.arrival.time || '99:99'));
-      const waiting = active.filter((entry) => entry.planned && !entry.arrived);
+      const waiting = active.filter((entry) => entry.planned && !entry.arrived && recShown(entry));
       const count = (value) => arrived.filter((entry) => dsSavedValue(entry.userId, 'recreation') === value).length;
       const joined = count('joined');
       const absent = count('absent');
@@ -8786,14 +9218,72 @@
         return `<div class="ds-row ds-edit-row" style="--c:${DS_REC_COLOR}">${nameButton(entry, inner)}<div class="ds-edit">${dsEditControl(entry, 'recreation', 'レク')}</div></div>`;
       };
       const mutedRow = (entry) => `<div class="ds-row muted">${nameButton(entry, `${avatarHtml(entry.user)}<span class="ds-person"><strong>${escapeHtml(entry.user.displayName)}${dsCareHouseMark(entry.user)}</strong><small>まだ来所の記録がありません</small></span>`)}</div>`;
-      const blanks = arrived.some((entry) => dsFieldBlank(entry, 'recreation'));
+      const blanks = arrived.some((entry) => dsFieldBlank(entry, 'recreation') && !entry.halfDayToday);
       body.innerHTML = `
         <div class="ds-counts single" style="--c:${DS_REC_COLOR}"><span><b>${joined}</b>名 参加</span>${absent ? `<span class="wait"><b>${absent}</b>名 不参加</span>` : ''}${blank ? `<span class="wait"><b>${blank}</b>名 まだ</span>` : ''}</div>
         ${note}
-        ${arrived.length ? `<div class="ds-edit-tools"><p>来所した方のレクの参加・不参加を選んで、下の「変更を保存」を押します。選んだものをもう一度押すと外せます。</p>${blanks ? '<button type="button" data-ds-fill="joined">未選択の方を参加にする</button>' : ''}</div>` : ''}
+        ${arrived.length ? `<div class="ds-edit-tools"><p>来所した方のレクの参加・不参加を選んで、下の「変更を保存」を押します。選んだものをもう一度押すと外せます。</p>${blanks ? '<button type="button" data-ds-fill="joined">未選択の方を参加にする</button>' : ''}<button type="button" data-ds-tab-go="${DS_FLUID_TAB}">水分をまとめて入力 ›</button></div>` : ''}
+        ${hiddenHalf ? `<p class="ds-note">午前のみの方（${hiddenHalf}名）はレクの欄を出していません。</p>` : ''}
         <h2 class="ds-heading">来所した方（到着の早い順）</h2>
         <div class="list ds-rows">${arrived.map(row).join('') || '<p class="ds-empty">まだ来所の記録はありません。</p>'}</div>
         ${waiting.length ? `<h2 class="ds-heading">まだ来所していない方（予定あり）</h2><div class="list ds-rows">${waiting.map(mutedRow).join('')}</div>` : ''}`;
+    }
+
+    // 水分量の入力欄(一覧用)。値は下書きがあれば下書き。data-ds-vital を使い、打つたびの下書き・保存前の範囲の確かめはバイタルと同じ
+    function dsFluidInput(entry) {
+      const value = dsCurrentValue(entry.userId, 'fluidMl');
+      const changed = dsIsDraft(entry.userId, 'fluidMl') ? ' changed' : '';
+      return `<span class="ds-vin ds-fluid-in${changed}"><input data-ds-vital="fluidMl" data-ds-user="${escapeHtml(entry.userId)}" inputmode="numeric" autocomplete="off" value="${escapeHtml(value)}" aria-label="${escapeHtml(entry.user.displayName)}様の水分量（1日の合計 ml）" placeholder="水分"><em>ml</em></span>`;
+    }
+
+    // 「空欄の方に同じ量を入れる」の量(0〜3000 の整数。全角の数字も読む)。読めなければ ''
+    function dsFluidFillAmount(text) {
+      const value = careNumberText(text);
+      if (!/^\d+$/.test(value)) return '';
+      const number = Number(value);
+      return number >= CARE_NUMBER_RULES.fluidMl.min && number <= CARE_NUMBER_RULES.fluidMl.max ? String(number) : '';
+    }
+
+    // 「水分」タブ: 来所した方の水分量(ケア記録の「水分量 1日の合計」と同じ欄)を一覧のまま入れて、まとめて保存する
+    function renderFluidList(host, body, entries, note, canOpen) {
+      const active = entries.filter((entry) => !entry.cancelled);
+      const arrived = active.filter((entry) => entry.arrived)
+        .sort((a, b) => (a.services.arrival.time || '99:99').localeCompare(b.services.arrival.time || '99:99'));
+      const waiting = active.filter((entry) => entry.planned && !entry.arrived);
+      const entered = arrived.filter((entry) => dsSavedValue(entry.userId, 'fluidMl')).length;
+      const nameButton = (entry, inner) => canOpen
+        ? `<button type="button" class="ds-row-open" data-ds-open="${escapeHtml(entry.userId)}" aria-label="${escapeHtml(entry.user.displayName)}様のケア記録を開く">${inner}<span class="ds-chevron" aria-hidden="true">›</span></button>`
+        : `<div class="ds-row-open">${inner}</div>`;
+      const row = (entry) => {
+        const saved = dsSavedValue(entry.userId, 'fluidMl');
+        const inner = `<span class="ds-time">${escapeHtml(entry.services.arrival.time || '—')}</span>${avatarHtml(entry.user)}<span class="ds-person"><strong>${escapeHtml(entry.user.displayName)}${dsCareHouseMark(entry.user)}</strong><small>${saved ? `水分 ${escapeHtml(saved)}ml` : '未入力'}</small></span>`;
+        return `<div class="ds-row ds-edit-row" style="--c:${DS_FLUID_COLOR}">${nameButton(entry, inner)}<div class="ds-edit">${dsFluidInput(entry)}</div></div>`;
+      };
+      const mutedRow = (entry) => `<div class="ds-row muted">${nameButton(entry, `${avatarHtml(entry.user)}<span class="ds-person"><strong>${escapeHtml(entry.user.displayName)}${dsCareHouseMark(entry.user)}</strong><small>まだ来所の記録がありません</small></span>`)}</div>`;
+      const blanks = arrived.filter((entry) => dsFieldBlank(entry, 'fluidMl')).length;
+      const fillText = dsListUi.fluidFill || '';
+      const fillOk = Boolean(dsFluidFillAmount(fillText));
+      const fillTool = blanks ? `<div class="ds-fluid-fill"><label><span>空欄の方（${blanks}名）に</span><span class="ds-vin"><input id="dsFluidFillValue" inputmode="numeric" autocomplete="off" value="${escapeHtml(fillText)}" aria-label="空欄の方に入れる水分量（ml）" placeholder="例 600"><em>ml</em></span></label><button type="button" data-ds-fluid-fill${fillOk ? '' : ' disabled'}>同じ量を入れる</button></div>` : '';
+      body.innerHTML = `
+        <div class="ds-counts single" style="--c:${DS_FLUID_COLOR}"><span><b>${entered}</b>名 入力済み</span>${arrived.length - entered ? `<span class="wait"><b>${arrived.length - entered}</b>名 まだ</span>` : ''}</div>
+        ${note}
+        ${arrived.length ? `<div class="ds-edit-tools"><p>来所した方の水分量（1日の合計、ml）を入れて、下の「変更を保存」を押します。ケア記録の「水分量」と同じ欄です。入っている量を消すときは、欄を空にして保存します。</p>${fillTool}<button type="button" data-ds-tab-go="${DS_REC_TAB}">レクをまとめて入力 ›</button></div>` : ''}
+        <h2 class="ds-heading">来所した方（到着の早い順）</h2>
+        <div class="list ds-rows">${arrived.map(row).join('') || '<p class="ds-empty">まだ来所の記録はありません。</p>'}</div>
+        ${waiting.length ? `<h2 class="ds-heading">まだ来所していない方（予定あり）</h2><div class="list ds-rows">${waiting.map(mutedRow).join('')}</div>` : ''}`;
+    }
+
+    // 「同じ量を入れる」: 来所した方で水分量が空の方だけに入れる(入力済みの量は変えない。保存のときにサーバーでもまだ空か確かめる)
+    function dsFillFluid() {
+      const amount = dsFluidFillAmount(dsListUi.fluidFill);
+      if (!amount) {
+        dsListUi.status = `水分量は${CARE_NUMBER_RULES.fluidMl.min}〜${CARE_NUMBER_RULES.fluidMl.max}の数字で入れてください。`;
+        dsListUi.statusError = true;
+        return;
+      }
+      dsListEntries(dsListUi.host).filter((entry) => !entry.cancelled && entry.arrived).forEach((entry) => {
+        if (dsFieldBlank(entry, 'fluidMl')) dsSetDraft(entry.userId, 'fluidMl', amount, true);
+      });
     }
 
     // ---- QRを読んだ直後の入力(結果の欄でそのまま) ----
@@ -11897,7 +12387,8 @@
     // 2026-12-02 原山さん「特記事項も他の記録と同様、時間が記録されるように。デフォルトは現在時刻で、時間の修正もできるように」。
     // 書く日(date)は開いた画面の日(前の日のケア記録から開けばその日)。今日は時刻の欄に今の時刻、前の日は空から職員が入れる。
     // 時刻は一般職員も直せる(2週間前の日まで・日次確定した日はサーバーが断る)。内容を直す・消すは主任・管理者だけ(今までどおり)
-    const unUi = { host: null, userId: '', date: '', data: null, error: '', seq: 0, draft: '', draftTime: '', editId: '', editText: '', editTime: '', saving: false, message: '' };
+    // options(2026-12-09 記録一覧の特記事項のタブから): editNoteId … 開いたらその特記事項を直す形にする / onClose … 閉じたあとに呼ぶ
+    const unUi = { host: null, userId: '', date: '', data: null, error: '', seq: 0, draft: '', draftTime: '', editId: '', editText: '', editTime: '', saving: false, message: '', pendingEdit: '', onClose: null };
 
     function unDateText(dateText) {
       const parts = String(dateText || '').split('-').map(Number);
@@ -11906,11 +12397,12 @@
       return `${parts[0]}/${parts[1]}/${parts[2]}（${'日月火水木金土'[day.getDay()]}）`;
     }
 
-    function openUserNotes(host, userId) {
+    function openUserNotes(host, userId, options) {
       if (!host || !host.call) return;
+      const opts = options || {};
       const user = host.findUser(userId) || {};
       const date = (typeof host.businessDate === 'function' && host.businessDate()) || dsTodayJst();
-      Object.assign(unUi, { host: host, userId: normalizeClientUserId(userId), date: date, data: null, error: '', draft: '', draftTime: date === dsTodayJst() ? dsNowTime() : '', editId: '', editText: '', editTime: '', saving: false, message: '' });
+      Object.assign(unUi, { host: host, userId: normalizeClientUserId(userId), date: date, data: null, error: '', draft: '', draftTime: date === dsTodayJst() ? dsNowTime() : '', editId: '', editText: '', editTime: '', saving: false, message: '', pendingEdit: String(opts.editNoteId || ''), onClose: typeof opts.onClose === 'function' ? opts.onClose : null });
       const previous = document.getElementById('dsUserNotes');
       if (previous) previous.remove();
       const overlay = document.createElement('div');
@@ -11961,7 +12453,11 @@
       unUi.seq++;
       unUi.draft = '';
       unUi.editId = '';
+      unUi.pendingEdit = '';
+      const after = unUi.onClose;
+      unUi.onClose = null;
       if (existing) GinNav.closed('dsUserNotes');
+      if (existing && after) after();
     }
 
     // スマホ・ブラウザの「戻る」で閉じる。保存していない入力があれば確かめ、閉じないときは履歴を積み直す
@@ -11986,7 +12482,28 @@
         if (!result || result.ok === false) throw new Error((result && result.error) || '読み込めませんでした。');
         unUi.data = result;
         unTellNoted(result);
+        // 記録一覧の特記事項のタブから開いたとき(2026-12-09)
+        // 「時刻を直す」(一般職員): その特記事項の時刻を直す形にする(直せる日の分だけ)
+        // 「直す・消す」(主任以上): 直す形にはせず、その特記事項の「直す」「消す」が見える所まで動かす(直す形の中には「消す」が無いため)
+        const opening = unUi.pendingEdit;
+        let focusTool = null;
+        if (opening) {
+          const note = (result.notes || []).find((item) => item.noteId === opening);
+          const today = result.today || dsTodayJst();
+          unUi.pendingEdit = '';
+          if (note && !result.canEdit && (note.noteDate === today || dsDayStaffEditable(note.noteDate, today))) {
+            unUi.editId = note.noteId;
+            unUi.editText = note.body;
+            unUi.editTime = note.time || '';
+          }
+        }
         renderUserNotes();
+        if (opening && unUi.editId) focusTool = document.querySelector('#dsUserNotes [data-un-edit-time]');
+        else if (opening) focusTool = Array.from(document.querySelectorAll('#dsUserNotes [data-un-edit]')).find((button) => button.dataset.unEdit === opening) || null;
+        if (focusTool) {
+          if (focusTool.scrollIntoView) focusTool.scrollIntoView({ block: 'center' });
+          if (!unUi.editId) focusTool.focus({ preventScroll: true });
+        }
       }).catch((error) => {
         if (seq !== unUi.seq) return;
         unUi.error = sbErrorText(error);
