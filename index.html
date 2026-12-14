@@ -2274,6 +2274,16 @@
       .ds-tabs, .ds-tabs.has-notes { gap: 4px; padding: 8px; }
       .ds-tabs button, .ds-tabs.has-notes button { padding: 6px 2px; font-size: 12.5px; }
     }
+
+    /* 2026-12-14 当日キャンセルの方を記録一覧に・来所人数にケアハウスの方の人数 */
+    .ds-counts span small.ds-ch-count { color: #1e6b3b; font-size: 11px; white-space: nowrap; }
+    .ds-cancel-line { margin: 0 0 10px; padding: 8px 12px; border-radius: 12px; background: #fef3f2; border: 1px solid #f3c3bd; color: #b42318; font-size: 13px; line-height: 1.6; }
+    .ds-cancel-line b { margin-right: 8px; }
+    .ds-heading.ds-cancel-heading { color: #b42318; }
+    .ds-row.ds-cancel-row { border-left-color: #f3c3bd; background: #fef3f2; }
+    .ds-row.ds-cancel-row .ds-person small { color: #b42318; }
+    .ds-row.ds-cancel-row .avatar { filter: grayscale(1); opacity: .6; }
+    .metric .metric-ch { display: block; margin: -2px 0 1px; color: #1e6b3b; font-size: 10.5px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
     /* @@DS_EXTRA_CSS END@@ */
 
     .hidden { display: none !important; }
@@ -5249,7 +5259,7 @@
       const dayHost = view
         ? { feeRecords: () => view.feeRecords, noted: (userId) => view.notedUserIds.has(normalizeClientUserId(userId)) }
         : scannerDsHost;
-      const counts = { arrival: 0, bath: 0, lunch: 0, snack: 0, departure: 0, cancelled: 0, vital: 0 };
+      const counts = { arrival: 0, bath: 0, lunch: 0, snack: 0, departure: 0, cancelled: 0, vital: 0, careHouse: 0 };
       const entries = app.users.slice().sort(kanaSort).map((user) => {
         const record = dayRecordFor(user.userId);
         const cancelled = Boolean(record && record.attendanceStatus === 'cancelled');
@@ -5259,6 +5269,8 @@
         const vital = !cancelled && scannerVitalMeasured(user.userId, view ? dayCareFor(user.userId) : undefined);
         if (cancelled) counts.cancelled++;
         else Object.keys(SERVICE_META).forEach((key) => { if (flags[key]) counts[key]++; });
+        // 来所した方のうちケアハウスの方(2026-12-14 現場の要望。来所の数の下に小さく出す)
+        if (!cancelled && flags.arrival && dsIsCareHouse(user)) counts.careHouse++;
         if (vital && flags.arrival) counts.vital++;
         return { user, record, cancelled, flags, plan, vital, planned: Boolean(plan && plan.planned) };
       });
@@ -5270,13 +5282,15 @@
       ].map(([key, label]) => {
         const color = key === 'cancelled' ? '#c2410c' : (key === 'vital' ? MODE_META.vital.color : SERVICE_META[key].color);
         const count = key === 'vital' ? `${counts.vital}<small>/${counts.arrival}名</small>` : `${counts[key]}<small>名</small>`;
-        const spoken = key === 'vital' ? `バイタル 来所${counts.arrival}名のうち${counts.vital}名が測定済み。押すとバイタルの一覧を表示` : `${label} ${counts[key]}名。押すと一覧を表示`;
+        const chHtml = key === 'arrival' ? `<small class="metric-ch">うちケアハウス ${counts.careHouse}名</small>` : '';
+        const chSpoken = key === 'arrival' ? `（うちケアハウス ${counts.careHouse}名）` : '';
+        const spoken = key === 'vital' ? `バイタル 来所${counts.arrival}名のうち${counts.vital}名が測定済み。押すとバイタルの一覧を表示` : `${label} ${counts[key]}名${chSpoken}。押すと一覧を表示`;
         // 今日以外の日は数だけ(押しても一覧は開かない)。キャンセルは下の一覧を絞り込めるので押せるまま
         if (view && key !== 'cancelled') {
-          const quiet = key === 'vital' ? `バイタル 来所${counts.arrival}名のうち${counts.vital}名が測定済み` : `${label} ${counts[key]}名`;
-          return `<div class="metric${key === 'vital' ? ' metric-vital' : ''}" style="--c:${color}" role="group" aria-label="${quiet}"><span class="metric-icon">${modeIconSvg(key)}</span><strong>${count}</strong><span>${label}</span></div>`;
+          const quiet = key === 'vital' ? `バイタル 来所${counts.arrival}名のうち${counts.vital}名が測定済み` : `${label} ${counts[key]}名${chSpoken}`;
+          return `<div class="metric${key === 'vital' ? ' metric-vital' : ''}" style="--c:${color}" role="group" aria-label="${quiet}"><span class="metric-icon">${modeIconSvg(key)}</span><strong>${count}</strong>${chHtml}<span>${label}</span></div>`;
         }
-        return `<button type="button" class="metric${key === 'vital' ? ' metric-vital' : ''}" data-metric="${key}" style="--c:${color}" aria-label="${spoken}"><span class="metric-icon">${modeIconSvg(key)}</span><strong>${count}</strong><span>${label}</span></button>`;
+        return `<button type="button" class="metric${key === 'vital' ? ' metric-vital' : ''}" data-metric="${key}" style="--c:${color}" aria-label="${spoken}"><span class="metric-icon">${modeIconSvg(key)}</span><strong>${count}</strong>${chHtml}<span>${label}</span></button>`;
       }).join('');
       const filtered = entries.filter(({user, cancelled, flags, planned}) => {
         if (query && !normalizeForSearch(`${user.displayName || ''}${user.kana || ''}`).includes(query)) return false;
@@ -9022,6 +9036,27 @@
       }
     }
 
+    // 来所した方のうち、ケアハウスの方の人数(2026-12-14 現場の要望「来所人数にケアハウスの方の人数を小さく」)。当日キャンセルの方は数えない
+    function dsCareHouseArrivedHtml(entries) {
+      const count = entries.filter((entry) => !entry.cancelled && entry.services.arrival.done && dsIsCareHouse(entry.user)).length;
+      return `<small class="ds-ch-count">うちケアハウス ${count}名</small>`;
+    }
+
+    // 当日キャンセルの方(2026-12-14 現場の要望「記録一覧でキャンセルが分かるように」)。まとめタブは数と名前の1行
+    function dsCancelledLineHtml(entries) {
+      const cancelled = entries.filter((entry) => entry.cancelled);
+      if (!cancelled.length) return '';
+      return `<p class="ds-cancel-line" role="note"><b>当日キャンセル ${cancelled.length}名</b>${cancelled.map((entry) => `${escapeHtml(entry.user.displayName)}様`).join('、')}</p>`;
+    }
+
+    // ほかのタブは一番下に「当日キャンセルの方」の見出しと、名前・理由の行(押しても何も開かない)
+    function dsCancelledSectionHtml(entries) {
+      const cancelled = entries.filter((entry) => entry.cancelled);
+      if (!cancelled.length) return '';
+      const rows = cancelled.map((entry) => `<div class="ds-row muted ds-cancel-row"><div class="ds-row-open">${avatarHtml(entry.user)}<span class="ds-person"><strong>${escapeHtml(entry.user.displayName)}${dsCareHouseMark(entry.user)}</strong><small>当日キャンセル${entry.cancelReason ? `（${escapeHtml(entry.cancelReason)}）` : ''}</small></span></div></div>`).join('');
+      return `<h2 class="ds-heading ds-cancel-heading">当日キャンセルの方（${cancelled.length}名）</h2><div class="list ds-rows">${rows}</div>`;
+    }
+
     function renderRecordListBody(host, body) {
       document.querySelectorAll('#dsRecordList [data-ds-tab]').forEach((button) => {
         button.setAttribute('aria-selected', String(button.dataset.dsTab === dsListUi.tab));
@@ -9049,10 +9084,11 @@
       if (dsListUi.tab === 'summary') {
         const feeEntries = entries.filter((entry) => entry.fees.length);
         const feeTotal = feeEntries.reduce((sum, entry) => sum + dsFeeTotal(entry.fees), 0);
-        const counts = DS_SERVICES.map((key) => `<span style="--c:${DS_SERVICE_COLORS[key]}"><b>${entries.filter((entry) => !entry.cancelled && entry.services[key].done).length}</b>名 ${DS_SERVICE_LABELS[key]}</span>`).join('')
+        const counts = DS_SERVICES.map((key) => `<span style="--c:${DS_SERVICE_COLORS[key]}"><b>${entries.filter((entry) => !entry.cancelled && entry.services[key].done).length}</b>名 ${DS_SERVICE_LABELS[key]}${key === 'arrival' ? dsCareHouseArrivedHtml(entries) : ''}</span>`).join('')
           + `<span class="ds-fee-count" style="--c:${DS_FEE_COLOR}"><b>${feeEntries.length}</b>名 実費<small>${escapeHtml(dsYen(feeTotal))}</small></span>`;
         body.innerHTML = `
           <div class="ds-counts">${counts}</div>
+          ${dsCancelledLineHtml(entries)}
           ${note}
           <div class="ds-table-wrap"><table class="ds-table">
             <colgroup><col class="name">${DS_SERVICES.map(() => '<col>').join('')}<col class="fee"></colgroup>
@@ -9141,7 +9177,7 @@
         </div>` : '';
       const departureAllTool = departureAll.length ? `<div class="ds-edit-tools ds-meal-all ds-departure-all"><p>来所した方で、まだ送りの記録がない方が${departureAll.length}名います（午前のみの方は入りません）。時刻を変えなければ、押したときの時刻で記録します。送迎は「施設送迎」で入ります（送りで家族送迎を選んでいた方は家族送迎のまま、ケアハウスの方は送迎なし）。</p><label class="ds-departure-time"><span>送りの時刻</span><input type="time" id="dsDepartureAllTime" value="${escapeHtml(dsListUi.departureTime || dsNowTime())}" aria-label="送りの時刻（変えなければ押したときの時刻）"></label><button type="button" data-ds-departure-all>来所した${departureAll.length}名の送りを記録する</button></div>` : '';
       body.innerHTML = `
-        <div class="ds-counts single" style="--c:${DS_SERVICE_COLORS[key]}"><span><b>${done.length}</b>名 記録済み</span>${waiting.length ? `<span class="wait"><b>${waiting.length}</b>名 まだ</span>` : ''}${refused.length ? `<span class="wait"><b>${refused.length}</b>名 入浴拒否</span>` : ''}</div>
+        <div class="ds-counts single" style="--c:${DS_SERVICE_COLORS[key]}"><span><b>${done.length}</b>名 記録済み${key === 'arrival' ? dsCareHouseArrivedHtml(entries) : ''}</span>${waiting.length ? `<span class="wait"><b>${waiting.length}</b>名 まだ</span>` : ''}${refused.length ? `<span class="wait"><b>${refused.length}</b>名 入浴拒否</span>` : ''}</div>
         ${note}
         ${mealAllTool}
         ${departureAllTool}
@@ -9150,7 +9186,8 @@
         <div class="list ds-rows">${done.map(row).join('') || '<p class="ds-empty">まだ記録はありません。</p>'}</div>
         ${refused.length ? `<h2 class="ds-heading">入浴しなかった方</h2><div class="list ds-rows">${refused.map((entry) => mutedRow(entry, '入浴拒否')).join('')}</div>` : ''}
         ${bathNone.length ? `<h2 class="ds-heading">今日は入浴の予定がない方</h2><div class="list ds-rows">${bathNone.map((entry) => mutedRow(entry, '入浴なし（予定なし）')).join('')}</div>` : ''}
-        ${waiting.length ? `<h2 class="ds-heading">まだ${DS_SERVICE_LABELS[key]}の記録がない方（予定・来所あり）</h2>${pickable.length ? '<p class="ds-pick-hint">帰った方の「選ぶ」を押すと、下でまとめて送りを記録できます。</p>' : ''}<div class="list ds-rows">${waiting.map(waitingRow).join('')}</div>${pickTool}` : ''}`;
+        ${waiting.length ? `<h2 class="ds-heading">まだ${DS_SERVICE_LABELS[key]}の記録がない方（予定・来所あり）</h2>${pickable.length ? '<p class="ds-pick-hint">帰った方の「選ぶ」を押すと、下でまとめて送りを記録できます。</p>' : ''}<div class="list ds-rows">${waiting.map(waitingRow).join('')}</div>${pickTool}` : ''}
+        ${dsCancelledSectionHtml(entries)}`;
     }
 
     // バイタルの入力欄(一覧用)。値は下書きがあれば下書き
@@ -9193,7 +9230,8 @@
         <div class="ds-edit-tools"><p>来所した方のバイタルを入力して、下の「変更を保存」を押します。単位：体温 ℃、血圧 mmHg、脈拍 回/分、SpO2 %、体重 kg（体重の欄は「体重測定」がありの方に出ます。ほかの方は「＋ 体重」で出せます）。体温・体重は小数点なしで打てます（365→36.5、523→52.3）。ここの欄は1回目です。測り直した値は、お名前を押してケア記録の「再測定」に入れてください（1回目は変わりません）。</p></div>
         <h2 class="ds-heading">来所した方（到着の早い順）</h2>
         <div class="list ds-rows">${arrived.map(row).join('') || '<p class="ds-empty">まだ来所の記録はありません。</p>'}</div>
-        ${waiting.length ? `<h2 class="ds-heading">まだ来所していない方（予定あり）</h2><div class="list ds-rows">${waiting.map(mutedRow).join('')}</div>` : ''}`;
+        ${waiting.length ? `<h2 class="ds-heading">まだ来所していない方（予定あり）</h2><div class="list ds-rows">${waiting.map(mutedRow).join('')}</div>` : ''}
+        ${dsCancelledSectionHtml(entries)}`;
     }
 
     // 「レク」タブ: 来所した方のレクの参加・不参加を一覧のまま選んで、まとめて保存する(ケア記録の「レクリエーション」と同じ欄)
@@ -9226,7 +9264,8 @@
         ${hiddenHalf ? `<p class="ds-note">午前のみの方（${hiddenHalf}名）はレクの欄を出していません。</p>` : ''}
         <h2 class="ds-heading">来所した方（到着の早い順）</h2>
         <div class="list ds-rows">${arrived.map(row).join('') || '<p class="ds-empty">まだ来所の記録はありません。</p>'}</div>
-        ${waiting.length ? `<h2 class="ds-heading">まだ来所していない方（予定あり）</h2><div class="list ds-rows">${waiting.map(mutedRow).join('')}</div>` : ''}`;
+        ${waiting.length ? `<h2 class="ds-heading">まだ来所していない方（予定あり）</h2><div class="list ds-rows">${waiting.map(mutedRow).join('')}</div>` : ''}
+        ${dsCancelledSectionHtml(entries)}`;
     }
 
     // 水分量の入力欄(一覧用)。値は下書きがあれば下書き。data-ds-vital を使い、打つたびの下書き・保存前の範囲の確かめはバイタルと同じ
@@ -9270,7 +9309,8 @@
         ${arrived.length ? `<div class="ds-edit-tools"><p>来所した方の水分量（1日の合計、ml）を入れて、下の「変更を保存」を押します。ケア記録の「水分量」と同じ欄です。入っている量を消すときは、欄を空にして保存します。</p>${fillTool}<button type="button" data-ds-tab-go="${DS_REC_TAB}">レクをまとめて入力 ›</button></div>` : ''}
         <h2 class="ds-heading">来所した方（到着の早い順）</h2>
         <div class="list ds-rows">${arrived.map(row).join('') || '<p class="ds-empty">まだ来所の記録はありません。</p>'}</div>
-        ${waiting.length ? `<h2 class="ds-heading">まだ来所していない方（予定あり）</h2><div class="list ds-rows">${waiting.map(mutedRow).join('')}</div>` : ''}`;
+        ${waiting.length ? `<h2 class="ds-heading">まだ来所していない方（予定あり）</h2><div class="list ds-rows">${waiting.map(mutedRow).join('')}</div>` : ''}
+        ${dsCancelledSectionHtml(entries)}`;
     }
 
     // 「同じ量を入れる」: 来所した方で水分量が空の方だけに入れる(入力済みの量は変えない。保存のときにサーバーでもまだ空か確かめる)
