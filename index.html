@@ -2284,6 +2284,16 @@
     .ds-row.ds-cancel-row .ds-person small { color: #b42318; }
     .ds-row.ds-cancel-row .avatar { filter: grayscale(1); opacity: .6; }
     .metric .metric-ch { display: block; margin: -2px 0 1px; color: #1e6b3b; font-size: 10.5px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+    /* 入浴を選んで記録する(2026-12-16)。行に入浴方法(一般浴・特浴)と「選ぶ」 */
+    .ds-bath-row { flex-wrap: wrap; row-gap: 6px; padding-bottom: 4px; }
+    .ds-bath-row .ds-row-open { flex: 1 1 14em; }
+    .ds-bath-types { display: inline-flex; flex: none; gap: 4px; margin: 0 8px 0 0; }
+    .ds-bath-type { min-height: 44px; min-width: 4.2em; padding: 6px 10px; border-radius: 999px; border: 1px solid #e3c9a0 !important; background: #fff !important; color: #8a4b06 !important; font-size: 14px; font-weight: 700; box-shadow: none !important; }
+    .ds-bath-type[aria-pressed="true"] { border-color: #d97706 !important; background: #fdf0dc !important; }
+    .ds-edit-tools button.primary[data-ds-bath-record] { background: #185abc; border-color: #185abc; color: #fff; font-weight: 700; }
+    .ds-edit-tools button[data-ds-bath-record]:disabled { background: #e8edf5; border-color: #d6deea; color: #6b7a90; }
+    @media (max-width: 480px) { .ds-bath-row .ds-bath-types { margin-left: 56px; } }
+    @media print { .ds-bath-types, .ds-bath-pick { display: none !important; } }
     /* @@DS_EXTRA_CSS END@@ */
 
     .hidden { display: none !important; }
@@ -2748,7 +2758,7 @@
       </section>
 
       <section id="todayView" class="view">
-        <div class="page-heading"><div><div class="eyebrow" id="todayDate"></div><h1 id="todayTitle">今日の記録</h1><p id="todayLead">利用者を選ぶと、バイタルや食事などを記録できます。</p></div><div class="heading-actions"><button id="openRecordList" aria-label="来所・入浴・昼食・送り・実費の記録一覧">記録一覧</button><button id="openRecFluid" data-today-only aria-label="来所した方のレクと水分量をまとめて入力">レク・水分</button><button id="openFeePicker" data-today-only aria-label="実費（おむつ・マスクなど）を記録">実費</button><button id="openPastRecords" aria-label="過去の記録を見る（利用者を選んで、月・日ごとに）">過去の記録</button><button id="openNotebook" data-today-only aria-label="今日の連絡帳を作成">連絡帳</button><button id="refreshToday" aria-label="表示している日の記録を更新">↻ 更新</button></div></div>
+        <div class="page-heading"><div><div class="eyebrow" id="todayDate"></div><h1 id="todayTitle">今日の記録</h1><p id="todayLead">利用者を選ぶと、バイタルや食事などを記録できます。</p></div><div class="heading-actions"><button id="openRecordList" aria-label="来所・入浴・昼食・送り・実費の記録一覧">記録一覧</button><button id="openBathList" data-today-only aria-label="入浴した方を選んで、一般浴・特浴をまとめて記録">入浴</button><button id="openRecFluid" data-today-only aria-label="来所した方のレクと水分量をまとめて入力">レク・水分</button><button id="openFeePicker" data-today-only aria-label="実費（おむつ・マスクなど）を記録">実費</button><button id="openPastRecords" aria-label="過去の記録を見る（利用者を選んで、月・日ごとに）">過去の記録</button><button id="openNotebook" data-today-only aria-label="今日の連絡帳を作成">連絡帳</button><button id="refreshToday" aria-label="表示している日の記録を更新">↻ 更新</button></div></div>
         <div class="ds-daybar" id="todayDayBar" role="group" aria-label="見る日を選ぶ">
           <div class="ds-daybar-row">
             <button type="button" data-day-step="-1" aria-label="前の日を見る">‹ 前の日</button>
@@ -3160,6 +3170,11 @@
       document.getElementById('openRecFluid').addEventListener('click', () => {
         if (app.dayView) return;
         openRecordList(scannerCareHost, DS_REC_TAB);
+      });
+      // 入浴をまとめて記録(記録一覧の「入浴」タブを開く。2026-12-16)
+      document.getElementById('openBathList').addEventListener('click', () => {
+        if (app.dayView) return;
+        openRecordList(scannerCareHost, 'bath');
       });
       document.getElementById('openFeePicker').addEventListener('click', () => openFeePicker(scannerDsHost));
       document.getElementById('openPastRecords').addEventListener('click', () => openPastRecordPicker(scannerCareHost));
@@ -5506,7 +5521,17 @@
         throw new Error(app.dayStatusError || '');
       },
       recordMealAll: (service, userIds) => scannerRecordMealAll(service, userIds),
-      recordDepartureAll: (userIds, time) => scannerRecordManyManual('departure', userIds, time)
+      recordDepartureAll: (userIds, time) => scannerRecordManyManual('departure', userIds, time),
+      // 入浴を選んで記録する(2026-12-16)。items: [{ userId, bathType }]
+      recordBathAll: (items, time) => {
+        const bathTypes = {};
+        const chosen = {};
+        (items || []).forEach((item) => {
+          bathTypes[normalizeClientUserId(item.userId)] = item.bathType;
+          if (item.chosen) chosen[normalizeClientUserId(item.userId)] = true;
+        });
+        return scannerRecordManyManual('bath', Object.keys(bathTypes), time, { bathTypes, chosen });
+      }
     });
 
     // 現場の画面に一般職員が入っているか(主任・管理者でなければ true)。日次確定済みの方の記録は見るだけにする(サーバーも断る)
@@ -5599,8 +5624,9 @@
 
     // 何人かの記録を、名前から記録と同じ送信待ちの列に1人1件(入力元 manual)で入れる。昼食・おやつは全量、
     // 送りは施設送迎(送りの送迎で家族送迎を選んでいた方は家族送迎のまま。QRで送りを読んだときと同じ。2026-11-27)
-    function scannerRecordManyManual(service, userIds, time) {
-      if (!['lunch', 'snack', 'departure'].includes(service) || !/^\d{2}:\d{2}$/.test(String(time || ''))) return 0;
+    // 入浴は options.bathTypes(利用者IDごとの general / special)を添える。サーバーがケア記録の入浴方法へ入れる(空のときだけ)
+    function scannerRecordManyManual(service, userIds, time, options) {
+      if (!['lunch', 'snack', 'departure', 'bath'].includes(service) || !/^\d{2}:\d{2}$/.test(String(time || ''))) return 0;
       const businessDate = todayStr();
       let count = 0;
       (userIds || []).forEach((userId) => {
@@ -5608,6 +5634,7 @@
         if (!user) return;
         const record = recordFor(user.userId);
         if (record && record.attendanceStatus === 'cancelled') return;
+        if (service === 'bath' && record && record.bathStatus === 'refused') return;
         const localKey = `${businessDate}:${user.userId}:${service}`;
         if (isLocallyRecorded(localKey)) return;
         const event = {
@@ -5624,6 +5651,13 @@
           localStatus: 'pending'
         };
         if (service === 'lunch' || service === 'snack') event.amount = 10;
+        if (service === 'bath') {
+          const bathType = ((options && options.bathTypes) || {})[normalizeClientUserId(user.userId)];
+          if (bathType === 'general' || bathType === 'special') {
+            event.bathType = bathType;
+            if (((options && options.chosen) || {})[normalizeClientUserId(user.userId)]) event.bathTypeChosen = true;
+          }
+        }
         // ケアハウスの方は送迎の項目なし(2026-11-18)
         if (service === 'departure' && !dsIsCareHouse(user)) {
           event.transport = (careRecordFor(user.userId) || {}).departureTransport === 'family' ? 'family' : 'facility';
@@ -6594,6 +6628,13 @@
           if (group.dataset.choice === 'bathType' && next) {
             const bath = form.querySelector('[data-choice="bathStatus"]');
             if (bath.dataset.value !== 'done') bath.querySelector('[data-choice-value="done"]').click();
+          }
+          // 「入浴した」を選んで入浴方法がまだ空なら、利用者の「いつもの入浴方法」を選んでおく(2026-12-16)
+          if (group.dataset.choice === 'bathStatus' && next === 'done') {
+            const typeGroup = form.querySelector('[data-choice="bathType"]');
+            const careUser = careUi.host && careUi.host.users().find((item) => String(item.userId) === String(careUi.userId));
+            const usual = dsUserBathType(careUser);
+            if (typeGroup && !typeGroup.dataset.value && usual) typeGroup.querySelector(`[data-choice-value="${usual}"]`).click();
           }
           // 「入浴しなかった」を選んだら入浴時刻は空にする(誤って読み取った入浴の時刻を残さない)
           if (group.dataset.choice === 'bathStatus' && next === 'refused') {
@@ -7849,7 +7890,9 @@
     // drafts: 一覧で変えて、まだ保存していない値 { 利用者ID: { 項目: 値 } }
     const dsListUi = { host: null, tab: 'summary', events: null, eventsError: false, seq: 0, drafts: {}, filled: {}, weightOpen: {}, saving: false, status: '', statusError: false, confirmClose: false, departureTime: '',
       // 送りを選んで記録する(2026-12-04 現場の要望「午前のみで帰る方など、複数人選択して一括入力」)
-      pick: {}, pickTime: '', pickBusy: false };
+      pick: {}, pickTime: '', pickBusy: false,
+      // 入浴を選んで記録する(2026-12-16)。bathTypes: 今日だけ方法を変えた方 { 利用者ID: 'general' | 'special' }
+      bathPick: {}, bathPickTime: '', bathTypes: {} };
     const dsFeeUi = { host: null, userId: '', itemId: '', quantity: 1, saving: false, monthTotal: null, monthSeq: 0, confirmCancel: '' };
 
     function dsYen(value) {
@@ -8012,6 +8055,9 @@
       dsListUi.pick = {};
       dsListUi.pickTime = '';
       dsListUi.pickBusy = false;
+      dsListUi.bathPick = {};
+      dsListUi.bathPickTime = '';
+      dsListUi.bathTypes = {};
       dsNotesReset(host);
       const seq = ++dsListUi.seq;
       const previous = document.getElementById('dsRecordList');
@@ -8138,6 +8184,39 @@
           dsRecordDeparturePicked();
           return;
         }
+        // 入浴を選んで記録する(2026-12-16)
+        const bathType = event.target.closest('[data-ds-bath-type]');
+        if (bathType) {
+          if (dsListUi.pickBusy) return;
+          const userId = String(bathType.dataset.dsUser);
+          dsListUi.bathTypes[userId] = bathType.dataset.dsBathType;
+          renderRecordList();
+          return;
+        }
+        const bathPick = event.target.closest('[data-ds-bath-pick]');
+        if (bathPick) {
+          if (dsListUi.pickBusy) return;
+          const userId = String(bathPick.dataset.dsBathPick);
+          if (dsListUi.bathPick[userId]) delete dsListUi.bathPick[userId]; else dsListUi.bathPick[userId] = true;
+          renderRecordList();
+          return;
+        }
+        if (event.target.closest('[data-ds-bath-pick-all]')) {
+          if (dsListUi.pickBusy) return;
+          dsBathPickTargets(host).filter((entry) => dsBathTypeFor(entry)).forEach((entry) => { dsListUi.bathPick[String(entry.userId)] = true; });
+          renderRecordList();
+          return;
+        }
+        if (event.target.closest('[data-ds-bath-pick-clear]')) {
+          if (dsListUi.pickBusy) return;
+          dsListUi.bathPick = {};
+          renderRecordList();
+          return;
+        }
+        if (event.target.closest('[data-ds-bath-record]')) {
+          dsRecordBathPicked();
+          return;
+        }
         if (event.target.closest('[data-ds-departure-all]')) {
           // 時刻は、職員が欄を変えたときだけその値(dsListUi.departureTime)。変えていなければ押した時刻(11/27 点検)
           dsRecordDepartureAll();
@@ -8199,6 +8278,10 @@
           dsListUi.pickTime = event.target.value;
           return;
         }
+        if (event.target.id === 'dsBathPickTime') {
+          dsListUi.bathPickTime = event.target.value;
+          return;
+        }
         // 水分の「空欄の方に同じ量を入れる」の量(書き直されても残す。読める数のときだけボタンを押せる)
         if (event.target.id === 'dsFluidFillValue') {
           dsListUi.fluidFill = event.target.value;
@@ -8226,6 +8309,10 @@
         }
         if (event.target.id === 'dsDeparturePickTime') {
           dsListUi.pickTime = event.target.value;
+          return;
+        }
+        if (event.target.id === 'dsBathPickTime') {
+          dsListUi.bathPickTime = event.target.value;
           return;
         }
         const select = event.target.closest('select[data-ds-edit]');
@@ -8349,6 +8436,165 @@
         ? `\n\n※の方は来所が家族送迎でした。送りも家族送迎のときは、記録したあと、この一覧で「家族送迎」を押して保存してください。`
         : `\n\n家族送迎の方は、記録したあと、この一覧で「家族送迎」を押して保存してください。`;
       return `次の${targets.length}名の送りを ${time} で記録します。送迎は、書いていない方は「施設送迎」で入ります。よろしいですか？\n\n${names}${note}\n\n間違えた方は、あとでその方のケア記録から取り消せます。`;
+    }
+
+    // ===== 入浴を選んで記録する(2026-12-16 現場の要望「個人の情報に従って一般浴・特浴を一括で入れたい」。原山さん了承) =====
+    // 記録一覧の「入浴」の「まだ入浴の記録がない方」で「選ぶ」を押した方を、選んだ時刻でまとめて記録する。
+    // 入浴方法は利用者の「いつもの入浴方法」(管理画面の利用者の情報)。その行で一般浴・特浴を押すと、今日だけ変えられる。
+    // 入浴は入浴介助加算の元になる記録なので、全員を一度に入れるのではなく、実際に入った方を選んで記録する形にする。
+    // 選べるのは来所済み・当日キャンセルでない・入浴拒否でない・まだ入浴の記録がない方で、入浴方法が決まっている方だけ。先の日には出さない。
+    // 現場の画面(今日): 送信待ちの列に入れる(host.recordBathAll。QR・名前から記録と同じ。入浴方法も添える)。
+    // 管理画面: 記録する直前にその日の記録を読み直し、1人ずつ順にケア記録の入浴時刻・入浴方法を保存する(送りを選んで記録すると同じ)。
+    function dsUserBathType(user) {
+      const text = String((user && user.defaultBathType) || '');
+      return /特/.test(text) ? 'special' : (/一般/.test(text) ? 'general' : '');
+    }
+
+    function dsBathTypeLabel(value) {
+      return value === 'special' ? '特浴' : (value === 'general' ? '一般浴' : '');
+    }
+
+    // その方の入浴方法: 今日だけ変えた方法 → ケア記録に入っている方法 → いつもの入浴方法
+    function dsBathTypeFor(entry) {
+      return dsListUi.bathTypes[String(entry.userId)] || (entry.care && entry.care.bathType) || dsUserBathType(entry.user);
+    }
+
+    function dsBathPickAvailable(host) {
+      if (!host || host.viewOnly) return false;
+      if (host.businessDate() > dsTodayJst()) return false;
+      return Boolean(host.recordBathAll || (host.save && host.applySaved));
+    }
+
+    function dsBathPickable(entry) {
+      return !entry.cancelled && entry.arrived && !entry.services.bath.done && !entry.services.bath.refused && !entry.services.bath.notPlanned;
+    }
+
+    function dsBathPickTargets(host) {
+      return dsListEntries(host).filter(dsBathPickable);
+    }
+
+    function dsBathPickTimeValue(host) {
+      if (dsListUi.bathPickTime) return dsListUi.bathPickTime;
+      return host.businessDate() === dsTodayJst() ? dsNowTime() : '';
+    }
+
+    function dsBathConfirmText(targets, time) {
+      const names = targets.map((entry) => `・${entry.user.displayName}様（${dsBathTypeLabel(dsBathTypeFor(entry))}）`).join('\n');
+      return `次の${targets.length}名の入浴を ${time} で記録します。よろしいですか？\n\n${names}\n\n入浴しなかった方・方法が違う方は、あとでその方のケア記録から直せます。`;
+    }
+
+    async function dsRecordBathPicked() {
+      const host = dsListUi.host;
+      if (!dsBathPickAvailable(host) || dsListUi.pickBusy) return;
+      let targets = dsBathPickTargets(host).filter((entry) => dsListUi.bathPick[String(entry.userId)]);
+      if (!targets.length) {
+        dsListUi.status = '入浴を記録する方の「選ぶ」を押してください。';
+        dsListUi.statusError = true;
+        renderRecordListFooter();
+        return;
+      }
+      const untyped = targets.filter((entry) => !dsBathTypeFor(entry));
+      if (untyped.length) {
+        dsListUi.status = `入浴方法（一般浴・特浴）を押してください：${untyped.map((entry) => `${entry.user.displayName}様`).join('、')}`;
+        dsListUi.statusError = true;
+        renderRecordListFooter();
+        return;
+      }
+      const isToday = host.businessDate() === dsTodayJst();
+      const time = careToHalfWidth(String(dsListUi.bathPickTime || (isToday ? dsNowTime() : ''))).trim();
+      if (!/^\d{2}:\d{2}$/.test(time)) {
+        dsListUi.status = '入浴の時刻を選んでください。';
+        dsListUi.statusError = true;
+        renderRecordListFooter();
+        return;
+      }
+      const seq = dsListUi.seq;
+      if (host.recordBathAll) {
+        if (!window.confirm(dsBathConfirmText(targets, time))) return;
+        // 現場の画面: 送信待ちの列に入れる(電波がなくても記録できる)
+        // chosen: その行で「今日だけ」押して選び直した方法(サーバーは入っている方法より優先する)
+        const count = host.recordBathAll(targets.map((entry) => ({ userId: entry.userId, bathType: dsBathTypeFor(entry), chosen: Boolean(dsListUi.bathTypes[String(entry.userId)]) })), time);
+        targets.forEach((entry) => { delete dsListUi.bathPick[String(entry.userId)]; });
+        dsListUi.bathPickTime = '';
+        dsListUi.status = count
+          ? `${count}名の入浴を ${time} で記録しました。`
+          : '記録する方がいませんでした（ほかの端末で記録済みの可能性があります）。';
+        dsListUi.statusError = !count;
+        renderRecordList();
+        return;
+      }
+      // 管理画面: 記録する直前に、その日の記録を読み直す(ほかの端末で記録済みの方を外す。送りと同じ)
+      const businessDate = host.businessDate();
+      let skipped = [];
+      if (host.refreshDay) {
+        dsListUi.pickBusy = true;
+        dsListUi.status = '最新の記録を確かめています…';
+        dsListUi.statusError = false;
+        renderRecordList();
+        try {
+          await careWithLimit(Promise.resolve().then(() => host.refreshDay()));
+        } catch (error) {
+          dsListUi.pickBusy = false;
+          if (seq !== dsListUi.seq) return;
+          dsListUi.status = `最新の記録を読み込めなかったため、記録していません。電波を確かめて、もう一度押してください。${friendlyError(error)}`;
+          dsListUi.statusError = true;
+          renderRecordList();
+          return;
+        }
+        dsListUi.pickBusy = false;
+        if (seq !== dsListUi.seq || businessDate !== host.businessDate()) return;
+        const fresh = dsBathPickTargets(host);
+        skipped = targets.filter((entry) => !fresh.some((item) => String(item.userId) === String(entry.userId)));
+        skipped.forEach((entry) => { delete dsListUi.bathPick[String(entry.userId)]; });
+        targets = fresh.filter((entry) => dsListUi.bathPick[String(entry.userId)]);
+      }
+      const skippedNote = skipped.length
+        ? `次の方は、ほかの端末で入浴がすでに記録されていた（または来所・キャンセル・入浴拒否が変わっていた）ので外しました：${skipped.map((entry) => `${entry.user.displayName}様`).join('、')}。`
+        : '';
+      if (!targets.length) {
+        dsListUi.status = skippedNote || '記録する方がいませんでした。';
+        dsListUi.statusError = Boolean(skipped.length);
+        renderRecordList();
+        return;
+      }
+      if (!window.confirm((skippedNote ? `${skippedNote}\n\n` : '') + dsBathConfirmText(targets, time))) {
+        dsListUi.status = skippedNote;
+        dsListUi.statusError = Boolean(skippedNote);
+        renderRecordList();
+        return;
+      }
+      dsListUi.pickBusy = true;
+      const failed = [];
+      let saved = 0;
+      for (let index = 0; index < targets.length; index++) {
+        const entry = targets[index];
+        if (seq === dsListUi.seq) {
+          dsListUi.status = `入浴を記録しています…（${targets.length}名中${index + 1}名目）`;
+          dsListUi.statusError = false;
+          renderRecordList();
+        }
+        // 入浴時刻を入れると入浴の記録(手入力)になる(ケア記録で入浴時刻を入れたときと同じ)。方法も一緒に入れる
+        const patch = { businessDate, userId: entry.userId, bathTime: time, bathType: dsBathTypeFor(entry) };
+        try {
+          const result = await careWithLimit(Promise.resolve().then(() => host.save(patch)));
+          if (businessDate === host.businessDate()) host.applySaved(entry.userId, result || {});
+          delete dsListUi.bathPick[String(entry.userId)];
+          saved++;
+        } catch (error) {
+          failed.push({ entry, message: friendlyError(error) });
+        }
+      }
+      dsListUi.pickBusy = false;
+      if (seq !== dsListUi.seq) return;
+      if (failed.length) {
+        dsListUi.status = `${skippedNote}${saved}名の入浴を ${time} で記録しました。次の方は記録できませんでした（選んだままにしています。時刻もそのままです）：${failed.map((item) => `${item.entry.user.displayName}様`).join('、')}。${failed[0].message}`;
+        dsListUi.statusError = true;
+      } else {
+        dsListUi.bathPickTime = '';
+        dsListUi.status = `${skippedNote}${saved}名の入浴を ${time} で記録しました。`;
+        dsListUi.statusError = Boolean(skipped.length);
+      }
+      renderRecordList();
     }
 
     // ===== 記録一覧の「特記事項」タブ(2026-12-09 原山さん了承) =====
@@ -9159,12 +9405,34 @@
         });
       }
       const pickedCount = pickable.filter((entry) => dsListUi.pick[String(entry.userId)]).length;
+      // 入浴を選んで記録する(2026-12-16)。「まだ入浴の記録がない方」の来所済みの方に、入浴方法と「選ぶ」を出す
+      const bathPickOn = key === 'bath' && dsBathPickAvailable(host);
+      const bathPickable = bathPickOn ? waiting.filter(dsBathPickable) : [];
+      if (bathPickOn) {
+        Object.keys(dsListUi.bathPick).forEach((userId) => {
+          const entry = bathPickable.find((item) => String(item.userId) === userId);
+          if (!entry || !dsBathTypeFor(entry)) delete dsListUi.bathPick[userId];
+        });
+      }
+      const bathPickedCount = bathPickable.filter((entry) => dsListUi.bathPick[String(entry.userId)]).length;
+      const bathUnpicked = bathPickable.filter((entry) => dsBathTypeFor(entry) && !dsListUi.bathPick[String(entry.userId)]);
       const pickHalf = pickable.filter((entry) => entry.halfDayToday && !dsListUi.pick[String(entry.userId)]);
       const waitingText = (entry) => {
         const base = canOpen ? '未記録 ・ 押すとケア記録から手入力できます' : '未記録';
         return key === 'departure' && entry.halfDayToday ? `午前のみ ・ ${base}` : base;
       };
+      const bathRow = (entry) => {
+        const id = String(entry.userId);
+        const type = dsBathTypeFor(entry);
+        const on = Boolean(dsListUi.bathPick[id]);
+        const usual = dsUserBathType(entry.user);
+        const small = type ? (usual && type !== usual ? `今日は${dsBathTypeLabel(type)}（いつもは${dsBathTypeLabel(usual)}）` : dsBathTypeLabel(type)) : '入浴方法が未設定です。一般浴か特浴を押してください';
+        const typeButtons = [['general', '一般浴'], ['special', '特浴']].map(([value, label]) =>
+          `<button type="button" class="ds-bath-type" data-ds-bath-type="${value}" data-ds-user="${escapeHtml(id)}" aria-pressed="${type === value}" aria-label="${escapeHtml(entry.user.displayName)}様は${label}"${dsListUi.pickBusy ? ' disabled' : ''}>${label}</button>`).join('');
+        return `<div class="ds-row muted ds-pick-row ds-bath-row${on ? ' picked' : ''}" style="--c:${DS_SERVICE_COLORS[key]}">${open(entry, `${avatarHtml(entry.user)}<span class="ds-person"><strong>${escapeHtml(entry.user.displayName)}${dsCareHouseMark(entry.user)}</strong><small>${escapeHtml(small)}</small></span>`)}<span class="ds-bath-types" role="group" aria-label="${escapeHtml(entry.user.displayName)}様の入浴方法">${typeButtons}</span><button type="button" class="ds-pick" data-ds-bath-pick="${escapeHtml(id)}" aria-pressed="${on}" aria-label="${escapeHtml(entry.user.displayName)}様を入浴の記録に選ぶ"${dsListUi.pickBusy || !type ? ' disabled' : ''}>${on ? '✓ 選択中' : '選ぶ'}</button></div>`;
+      };
       const waitingRow = (entry) => {
+        if (bathPickable.includes(entry)) return bathRow(entry);
         if (!pickable.includes(entry)) return mutedRow(entry, waitingText(entry));
         const on = Boolean(dsListUi.pick[String(entry.userId)]);
         return `<div class="ds-row muted ds-pick-row${on ? ' picked' : ''}" style="--c:${DS_SERVICE_COLORS[key]}">${open(entry, `${avatarHtml(entry.user)}<span class="ds-person"><strong>${escapeHtml(entry.user.displayName)}${dsCareHouseMark(entry.user)}</strong><small>${waitingText(entry)}</small></span>`)}<button type="button" class="ds-pick" data-ds-pick="${escapeHtml(entry.userId)}" aria-pressed="${on}" aria-label="${escapeHtml(entry.user.displayName)}様を送りの記録に選ぶ"${dsListUi.pickBusy ? ' disabled' : ''}>${on ? '✓ 選択中' : '選ぶ'}</button></div>`;
@@ -9174,6 +9442,12 @@
           ${pickHalf.length || pickedCount ? `<div class="ds-pick-actions">${pickHalf.length ? `<button type="button" data-ds-pick-half${dsListUi.pickBusy ? ' disabled' : ''}>午前のみの方（${pickHalf.length}名）を選ぶ</button>` : ''}${pickedCount ? `<button type="button" data-ds-pick-clear${dsListUi.pickBusy ? ' disabled' : ''}>選ぶのをやめる</button>` : ''}</div>` : ''}
           <label class="ds-departure-time"><span>送りの時刻</span><input type="time" id="dsDeparturePickTime" value="${escapeHtml(dsDeparturePickTimeValue(host))}" aria-label="${host.businessDate() === dsTodayJst() ? '送りの時刻（変えなければ押したときの時刻）' : '送りの時刻'}"></label>
           <button type="button" class="primary" data-ds-pick-record${!pickedCount || dsListUi.pickBusy ? ' disabled' : ''}>${dsListUi.pickBusy ? '記録しています…' : (pickedCount ? `選んだ${pickedCount}名の送りを記録する` : '記録する方を「選ぶ」で選んでください')}</button>
+        </div>` : '';
+      const bathTool = bathPickable.length ? `<div class="ds-edit-tools ds-departure-pick ds-bath-pick" role="group" aria-label="選んだ方の入浴を記録する">
+          <p>上で「選ぶ」を押した方の入浴を、まとめて記録します。入浴方法は、利用者の情報の「いつもの入浴方法」で入ります（その行で一般浴・特浴を押すと今日だけ変えられます）。${bathPickable.length < waiting.length ? '来所の記録がまだない方は選べません。' : ''}実際に入浴した方だけを選んでください。</p>
+          ${bathUnpicked.length || bathPickedCount ? `<div class="ds-pick-actions">${bathUnpicked.length ? `<button type="button" data-ds-bath-pick-all${dsListUi.pickBusy ? ' disabled' : ''}>まだの方を全員選ぶ（${bathUnpicked.length}名）</button>` : ''}${bathPickedCount ? `<button type="button" data-ds-bath-pick-clear${dsListUi.pickBusy ? ' disabled' : ''}>選ぶのをやめる</button>` : ''}</div>` : ''}
+          <label class="ds-departure-time"><span>入浴の時刻</span><input type="time" id="dsBathPickTime" value="${escapeHtml(dsBathPickTimeValue(host))}" aria-label="${host.businessDate() === dsTodayJst() ? '入浴の時刻（変えなければ押したときの時刻）' : '入浴の時刻'}"></label>
+          <button type="button" class="primary" data-ds-bath-record${!bathPickedCount || dsListUi.pickBusy ? ' disabled' : ''}>${dsListUi.pickBusy ? '記録しています…' : (bathPickedCount ? `選んだ${bathPickedCount}名の入浴を記録する` : '記録する方を「選ぶ」で選んでください')}</button>
         </div>` : '';
       const departureAllTool = departureAll.length ? `<div class="ds-edit-tools ds-meal-all ds-departure-all"><p>来所した方で、まだ送りの記録がない方が${departureAll.length}名います（午前のみの方は入りません）。時刻を変えなければ、押したときの時刻で記録します。送迎は「施設送迎」で入ります（送りで家族送迎を選んでいた方は家族送迎のまま、ケアハウスの方は送迎なし）。</p><label class="ds-departure-time"><span>送りの時刻</span><input type="time" id="dsDepartureAllTime" value="${escapeHtml(dsListUi.departureTime || dsNowTime())}" aria-label="送りの時刻（変えなければ押したときの時刻）"></label><button type="button" data-ds-departure-all>来所した${departureAll.length}名の送りを記録する</button></div>` : '';
       body.innerHTML = `
@@ -9186,7 +9460,7 @@
         <div class="list ds-rows">${done.map(row).join('') || '<p class="ds-empty">まだ記録はありません。</p>'}</div>
         ${refused.length ? `<h2 class="ds-heading">入浴しなかった方</h2><div class="list ds-rows">${refused.map((entry) => mutedRow(entry, '入浴拒否')).join('')}</div>` : ''}
         ${bathNone.length ? `<h2 class="ds-heading">今日は入浴の予定がない方</h2><div class="list ds-rows">${bathNone.map((entry) => mutedRow(entry, '入浴なし（予定なし）')).join('')}</div>` : ''}
-        ${waiting.length ? `<h2 class="ds-heading">まだ${DS_SERVICE_LABELS[key]}の記録がない方（予定・来所あり）</h2>${pickable.length ? '<p class="ds-pick-hint">帰った方の「選ぶ」を押すと、下でまとめて送りを記録できます。</p>' : ''}<div class="list ds-rows">${waiting.map(waitingRow).join('')}</div>${pickTool}` : ''}
+        ${waiting.length ? `<h2 class="ds-heading">まだ${DS_SERVICE_LABELS[key]}の記録がない方（予定・来所あり）</h2>${pickable.length ? '<p class="ds-pick-hint">帰った方の「選ぶ」を押すと、下でまとめて送りを記録できます。</p>' : ''}${bathPickable.length ? '<p class="ds-pick-hint">入浴した方の「選ぶ」を押すと、下でまとめて入浴を記録できます。</p>' : ''}<div class="list ds-rows">${waiting.map(waitingRow).join('')}</div>${pickTool}${bathTool}` : ''}
         ${dsCancelledSectionHtml(entries)}`;
     }
 
