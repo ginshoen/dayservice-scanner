@@ -3439,8 +3439,10 @@
       default: 60000,
       // ケア記録は45秒(12/2 実行記録: ふだんでもサーバーの処理が30秒を超えることがまれにある。50秒・114秒・48秒)
       saveCareRecord: 45000,
-      saveCareRecordsBulk: 45000,
-      syncEvents: 45000,
+      // まとめての保存・QRなどの送信は90秒(2026-12-17 実行数: 12時台・15時台に50〜90秒かかることがあり、
+      // 45秒で止めると、サーバーでは保存できているのに「保存できませんでした」と出ていた。送り直しても二重にはならない)
+      saveCareRecordsBulk: 90000,
+      syncEvents: 90000,
       // 写真は送る量・受け取る量が多いので長めに待つ
       addTreatmentPhoto: 120000,
       treatmentPhoto: 120000,
@@ -5525,8 +5527,12 @@
       // 入浴を選んで記録する(2026-12-16)。items: [{ userId, bathType }]
       recordBathAll: (items, time) => {
         const bathTypes = {};
-        (items || []).forEach((item) => { bathTypes[normalizeClientUserId(item.userId)] = item.bathType; });
-        return scannerRecordManyManual('bath', Object.keys(bathTypes), time, { bathTypes });
+        const chosen = {};
+        (items || []).forEach((item) => {
+          bathTypes[normalizeClientUserId(item.userId)] = item.bathType;
+          if (item.chosen) chosen[normalizeClientUserId(item.userId)] = true;
+        });
+        return scannerRecordManyManual('bath', Object.keys(bathTypes), time, { bathTypes, chosen });
       }
     });
 
@@ -5649,7 +5655,10 @@
         if (service === 'lunch' || service === 'snack') event.amount = 10;
         if (service === 'bath') {
           const bathType = ((options && options.bathTypes) || {})[normalizeClientUserId(user.userId)];
-          if (bathType === 'general' || bathType === 'special') event.bathType = bathType;
+          if (bathType === 'general' || bathType === 'special') {
+            event.bathType = bathType;
+            if (((options && options.chosen) || {})[normalizeClientUserId(user.userId)]) event.bathTypeChosen = true;
+          }
         }
         // ケアハウスの方は送迎の項目なし(2026-11-18)
         if (service === 'departure' && !dsIsCareHouse(user)) {
@@ -8505,7 +8514,8 @@
       if (host.recordBathAll) {
         if (!window.confirm(dsBathConfirmText(targets, time))) return;
         // 現場の画面: 送信待ちの列に入れる(電波がなくても記録できる)
-        const count = host.recordBathAll(targets.map((entry) => ({ userId: entry.userId, bathType: dsBathTypeFor(entry) })), time);
+        // chosen: その行で「今日だけ」押して選び直した方法(サーバーは入っている方法より優先する)
+        const count = host.recordBathAll(targets.map((entry) => ({ userId: entry.userId, bathType: dsBathTypeFor(entry), chosen: Boolean(dsListUi.bathTypes[String(entry.userId)]) })), time);
         targets.forEach((entry) => { delete dsListUi.bathPick[String(entry.userId)]; });
         dsListUi.bathPickTime = '';
         dsListUi.status = count
